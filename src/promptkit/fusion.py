@@ -112,6 +112,7 @@ class FusionClient:
         offset: int = 0,
         order_by: str | None = None,
         total_results: bool = True,
+        finder: str | None = None,
     ) -> tuple[list[dict], dict, str | None]:
         limit = limit or self.page_size
         params: dict[str, Any] = {"limit": limit, "offset": offset,
@@ -122,6 +123,8 @@ class FusionClient:
             params["fields"] = fields
         if order_by:
             params["orderBy"] = order_by
+        if finder:
+            params["finder"] = finder
         if total_results:
             params["totalResults"] = "true"
         try:
@@ -146,6 +149,7 @@ class FusionClient:
         q: str | None = None,
         fields: str | None = None,
         order_by: str | None = None,
+        finder: str | None = None,
         max_rows: int | None = None,
     ) -> FetchResult:
         cap = max_rows or self.max_rows
@@ -160,7 +164,7 @@ class FusionClient:
         while True:
             items, body, warn = self.get_page(
                 resource, q=q, fields=fields, limit=self.page_size,
-                offset=offset, order_by=order_by,
+                offset=offset, order_by=order_by, finder=finder,
             )
             pages += 1
             if warn:

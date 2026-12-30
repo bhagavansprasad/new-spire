@@ -35,11 +35,40 @@ class Step:
     note: str = ""
     fetch_all: bool = False
     limit: int | None = None          # when fetch_all is False, the max rows wanted
+    path: str | None = None            # child path template, e.g. /invoices/{id}/child/invoiceLines
+    path_params: dict | None = None     # values for the {..} in `path`
+    finder: str | None = None          # Fusion finder, e.g. AccountBalanceFinder;...
+    # -- fan-out: repeat this step once per row of a previous step -----------------
+    fanout_from: str | None = None      # the parent step id
+    fanout_field: str | None = None     # the field on a parent row to use as the value
+    fanout_param: str | None = None     # which {param} in `path` receives that value
+    q_template: str | None = None       # or a `q` string with a {value} placeholder
+    max_parents: int | None = None      # cap how many parents to fan out over
+    tolerate_errors: bool = False       # skip a failing parent instead of aborting
+    fanout_where: list[dict] | None = None  # AND-ed conditions selecting the parents
+    result_where: list[dict] | None = None  # AND-ed conditions on the fetched rows
 
     def as_dict(self) -> dict:
         return {"id": self.id, "resource": self.resource, "q": self.q,
                 "fields": self.fields, "note": self.note,
-                "fetch_all": self.fetch_all, "limit": self.limit}
+                "fetch_all": self.fetch_all, "limit": self.limit,
+                "path": self.path, "path_params": self.path_params,
+                "finder": self.finder,
+                "fanout_from": self.fanout_from, "fanout_field": self.fanout_field,
+                "fanout_param": self.fanout_param, "q_template": self.q_template,
+                "max_parents": self.max_parents,
+                "tolerate_errors": self.tolerate_errors,
+                "fanout_where": self.fanout_where,
+                "result_where": self.result_where}
+
+    def resolved_path(self) -> str | None:
+        """`path` with its {params} substituted, or None for a plain resource."""
+        if not self.path:
+            return None
+        out = self.path
+        for k, v in (self.path_params or {}).items():
+            out = out.replace("{" + k + "}", str(v))
+        return out
 
 
 class SkillError(RuntimeError):

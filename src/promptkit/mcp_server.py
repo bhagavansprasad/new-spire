@@ -66,7 +66,6 @@ def build_server(catalog: Catalog, fusion: FusionClient, *, max_rows: int = 200_
             "attributes": attrs,
             "children": d.get("children", []),
         }
-
     @mcp.tool()
     def query_resource(
         resource: str,
@@ -76,6 +75,8 @@ def build_server(catalog: Catalog, fusion: FusionClient, *, max_rows: int = 200_
         offset: int = 0,
         order_by: str | None = None,
         fetch_all: bool = True,
+        path: str | None = None,
+        finder: str | None = None,
     ) -> dict:
         """Query a Fusion REST resource (read-only GET).
 
@@ -83,21 +84,27 @@ def build_server(catalog: Catalog, fusion: FusionClient, *, max_rows: int = 200_
         q:        ONE Fusion query clause, e.g. "Supplier='Lee Supplies'".
                   Never join clauses with AND — a wrong separator returns 0 rows.
         fields:   comma-separated attribute names from describe_resource.
+        path:     a child collection path with ids substituted, e.g.
+                  '/invoices/300000123/child/invoiceLines'.  When given, the
+                  request goes to that path instead of /{resource}.
+        finder:   a Fusion finder, e.g.
+                  'AccountBalanceFinder;accountCombination=..,accountingPeriod=..'
         fetch_all: page through the collection until hasMore is false.
         """
-        if catalog.get(resource) is None:
+        if catalog.get(resource) is None and path is None:
             return {"error": f"resource '{resource}' is not in the catalogue",
                     "hint": "call find_resources first"}
+        target = path or resource
         if not fetch_all:
             items, body, warn = fusion.get_page(
-                resource, q=q, fields=fields, limit=limit, offset=offset,
-                order_by=order_by,
+                target, q=q, fields=fields, limit=limit, offset=offset,
+                order_by=order_by, finder=finder,
             )
-            return {"resource": resource, "q": q, "rows": items,
+            return {"resource": target, "q": q, "rows": items,
                     "count": body.get("count"), "has_more": bool(body.get("hasMore")),
                     "total_results": body.get("totalResults"), "warning": warn}
-        res = fusion.fetch_all(resource, q=q, fields=fields, order_by=order_by,
-                               max_rows=max_rows)
+        res = fusion.fetch_all(target, q=q, fields=fields, order_by=order_by,
+                               finder=finder, max_rows=max_rows)
         return res.as_dict()
 
     @mcp.tool()

@@ -127,7 +127,16 @@ class Catalog:
             "description": res.get("description"),
             "attributes": res.get("attributes", {}),
             "children": res.get("children", []),
+            "children_detail": res.get("children_detail", []),
         }
+
+    def child_attrs(self, name: str, child_path: str) -> dict:
+        """Attributes of a child collection (matched by its path template)."""
+        res = self.resources.get(name) or {}
+        for c in res.get("children_detail") or []:
+            if c.get("path") == child_path:
+                return c.get("attributes") or {}
+        return {}
 
     # ---- search ----
 

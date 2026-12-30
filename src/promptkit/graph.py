@@ -11,6 +11,7 @@ Every number is produced in Python from live REST rows.
 """
 from __future__ import annotations
 
+import json
 import re
 from typing import Any, TypedDict
 
@@ -71,6 +72,37 @@ class ToolBox:
 # --------------------------------------------------------------------------
 # helpers
 # --------------------------------------------------------------------------
+
+def _resolved_path(step: dict) -> str | None:
+    """`path` with its {params} substituted, or None for a plain resource read."""
+    path = step.get("path")
+    if not path:
+        return None
+    out = path
+    for k, v in (step.get("path_params") or {}).items():
+        out = out.replace("{" + k + "}", str(v))
+    return out
+
+
+def _match_condition(row: dict, cond: dict) -> bool:
+    """One fan-out parent filter condition."""
+    if "any_of" in cond:
+        return any(_match_condition(row, c) for c in cond["any_of"])
+    v = row.get(cond.get("field") or "")
+    if "not_null" in cond:
+        return bool(v) == bool(cond["not_null"])
+    if "equals" in cond:
+        return str(v or "").casefold() == str(cond["equals"]).casefold()
+    if "not_equals" in cond:
+        return str(v or "").casefold() != str(cond["not_equals"]).casefold()
+    if "is_true" in cond:
+        return bool(v) == bool(cond["is_true"])
+    return True
+
+
+def _parent_ok(row: dict, where: list[dict] | None) -> bool:
+    return all(_match_condition(row, c) for c in (where or []))
+
 
 def _candidate_block(candidates: list[dict]) -> str:
     lines = []
@@ -151,9 +183,23 @@ def build_graph(catalog: Catalog, mcp_url: str, llm: DeepSeek, *, debug: bool = 
         for s in steps:
             res = catalog.get(s.resource)
             if res is None:
+                if s.path:
+                    # an undocumented endpoint read by path (e.g. contractLegalEntityLedgers)
+                    warnings.append(
+                        f"{s.resource} is not in the catalogue; reading by path {s.path}")
+                    continue
                 return {"disclosure": f"resource '{s.resource}' is not in the Fusion REST catalogue"}
-            known = set((res.get("attributes") or {}))
-            if s.fields:
+            if s.path:
+                # a child collection: its attributes live under the matching child record
+                child = next((c for c in (res.get("children_detail") or [])
+                              if c.get("path") == s.path), None)
+                known = set((child or {}).get("attributes") or {})
+                if child is None:
+                    warnings.append(
+                        f"unknown child path on {s.resource}: {s.path}")
+            else:
+                known = set((res.get("attributes") or {}))
+            if s.fields and known:
                 keep = [f for f in s.fields if f in known]
                 dropped = [f for f in s.fields if f not in known]
                 if dropped:
@@ -184,6 +230,59 @@ def build_graph(catalog: Catalog, mcp_url: str, llm: DeepSeek, *, debug: bool = 
                 "warnings": warnings}
 
     # ---------------- 4. execute ------------------------------------------
+    async def _fetch(target, *, q=None, fields=None, fetch_all=False,
+                     target_rows=200, path=None, finder=None, chunk=200):
+        """Page one REST call in chunks; returns (rows, pages, total, truncated).
+
+        Chunk size adapts to the row width: a narrow projection (a few fields)
+        can safely return 500 rows per call (Fusion's cap), a wide one fewer —
+        that keeps every MCP response well under the 1 MB stream limit while
+        avoiding hundreds of tiny calls for big collections.
+        """
+        collected: list[dict] = []
+        offset = 0
+        pages = 0
+        total = None
+        truncated = False
+        want = None if fetch_all else target_rows
+        size = max(20, min(int(chunk or 200), 500))
+        while True:
+            res = await toolbox.call(
+                "query_resource",
+                resource=target,
+                q=q,
+                fields=fields,
+                limit=size,
+                offset=offset,
+                fetch_all=False,
+                path=path,
+                finder=finder,
+            )
+            if isinstance(res, dict) and res.get("error"):
+                raise RuntimeError(res["error"])
+            items = res.get("rows", [])
+            pages += 1
+            if total is None:
+                total = res.get("total_results")
+            collected.extend(items)
+            if not items or not res.get("has_more"):
+                break
+            # adapt: keep ~350 KB of rows per response
+            try:
+                per_row = max(1, len(json.dumps(items[:3])) // max(1, len(items[:3])))
+                size = max(50, min(500, 350_000 // per_row))
+            except Exception:
+                pass
+            offset += len(items)
+            if want is not None and len(collected) >= want:
+                if total is not None and total > len(collected):
+                    truncated = True
+                break
+        if want is not None and len(collected) > want:
+            collected = collected[:want]
+            truncated = True
+        return collected, pages, total, truncated
+
     async def execute(state: State) -> dict:
         """Fetch each planned step through the MCP server, chunked.
 
@@ -191,56 +290,93 @@ def build_graph(catalog: Catalog, mcp_url: str, llm: DeepSeek, *, debug: bool = 
         to a few KB, so one large response would exceed the Streamable-HTTP
         stream limit (1 MB).  Chunking keeps every response small and lets an
         exhaustive scope (e.g. all POs of a supplier) page until hasMore is false.
+
+        A step with `fanout_from` is repeated once per row of that parent step
+        (e.g. the invoice lines of every invoice).  Each child row carries the
+        parent value under `_parent` so the skill can group them.
         """
-        CHUNK_ROWS = 100
         rows: dict[str, list[dict]] = {}
         meta: dict[str, dict] = {}
+        skipped: list[str] = []
         for step in state.get("steps", []):
             fields = ",".join(step["fields"]) if step.get("fields") else None
             fetch_all = bool(step.get("fetch_all"))
-            target = None if fetch_all else (step.get("limit") or 200)
-            collected: list[dict] = []
-            offset = 0
-            pages = 0
-            total = None
-            truncated = False
-            while True:
-                res = await toolbox.call(
-                    "query_resource",
-                    resource=step["resource"],
-                    q=step.get("q"),
-                    fields=fields,
-                    limit=CHUNK_ROWS,
-                    offset=offset,
-                    fetch_all=False,
-                )
-                if isinstance(res, dict) and res.get("error"):
-                    raise RuntimeError(res["error"])
-                items = res.get("rows", [])
-                pages += 1
-                if total is None:
-                    total = res.get("total_results")
-                collected.extend(items)
-                if not items or not res.get("has_more"):
-                    break
-                offset += len(items)
-                if target is not None and len(collected) >= target:
-                    if total is not None and total > len(collected):
-                        truncated = True
-                    break
+            target_rows = step.get("limit") or 200
 
-            if target is not None and len(collected) > target:
-                collected = collected[:target]
-                truncated = True
+            if not step.get("fanout_from"):
+                collected, pages, total, truncated = await _fetch(
+                    step["resource"], q=step.get("q"), fields=fields,
+                    fetch_all=fetch_all, target_rows=target_rows,
+                    path=_resolved_path(step), finder=step.get("finder"),
+                )
+                if step.get("result_where"):
+                    collected = [r for r in collected
+                                 if _parent_ok(r, step.get("result_where"))]
+                rows[step["id"]] = collected
+                meta[step["id"]] = {
+                    "resource": step["resource"], "q": step.get("q"),
+                    "rows": len(collected), "total_results": total,
+                    "pages": pages, "truncated": truncated,
+                }
+                continue
+
+            # ---- fan-out: one fetch per parent row ----
+            parents = rows.get(step["fanout_from"]) or []
+            parents = [p for p in parents if _parent_ok(p, step.get("fanout_where"))]
+            cap = step.get("max_parents")
+            if cap:
+                parents = parents[:cap]
+            collected: list[dict] = []
+            pages = 0
+            truncated = False
+            for parent in parents:
+                value = parent.get(step.get("fanout_field") or "")
+                if value in (None, ""):
+                    continue
+                path = None
+                if step.get("path"):
+                    params = dict(step.get("path_params") or {})
+                    if step.get("fanout_param"):
+                        params[step["fanout_param"]] = value
+                    path = step["path"]
+                    for k, v in params.items():
+                        path = path.replace("{" + k + "}", str(v))
+                q = None
+                if step.get("q_template"):
+                    q = step["q_template"].format(value=value)
+                elif step.get("q"):
+                    q = step["q"]
+                try:
+                    got, pg, _t, tr = await _fetch(
+                        step["resource"], q=q, fields=fields,
+                        fetch_all=fetch_all, target_rows=target_rows,
+                        path=path, finder=step.get("finder"),
+                    )
+                except Exception as exc:          # one bad parent must not kill the step
+                    if step.get("tolerate_errors"):
+                        skipped.append(f"{step['id']}[{value}]: {str(exc)[:120]}")
+                        continue
+                    raise
+                pages += pg
+                truncated = truncated or tr
+                for r in got:
+                    r = dict(r)
+                    r["_parent"] = value
+                    collected.append(r)
+            if step.get("result_where"):
+                collected = [r for r in collected
+                             if _parent_ok(r, step.get("result_where"))]
             rows[step["id"]] = collected
             meta[step["id"]] = {
-                "resource": step["resource"], "q": step.get("q"),
-                "rows": len(collected),
-                "total_results": total,
-                "pages": pages,
-                "truncated": truncated,
+                "resource": step["resource"], "q": step.get("q_template") or step.get("q"),
+                "rows": len(collected), "parents": len(parents),
+                "pages": pages, "truncated": truncated,
+                "skipped": len(skipped),
             }
-        return {"rows": rows, "fetch_meta": meta}
+        warnings = list(state.get("warnings") or [])
+        if skipped:
+            warnings.append(f"fan-out skipped {len(skipped)} parent(s): " + "; ".join(skipped[:3]))
+        return {"rows": rows, "fetch_meta": meta, "warnings": warnings}
 
     # ---------------- 5. compute ------------------------------------------
     async def compute(state: State) -> dict:
