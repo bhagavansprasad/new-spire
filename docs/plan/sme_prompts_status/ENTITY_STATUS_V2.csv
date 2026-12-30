@@ -1,0 +1,217 @@
+S.No,Pillar,Module,Abbre,Entity,Status,Prompts,Partial,Fail,NotRun,PromptFile,Notes
+1,Financials,Payables,AP,AP_INVOICES,Yes,0/10,0,0,10,entity_12_Invoice_10.txt,AP_INVOICES_ALL -> /invoices. KG entity Invoice; chain built.
+2,Financials,Payables,AP,AP_INVOICE_LINES,Yes,0/10,0,0,10,entity_13_InvoiceLine_10.txt,AP_INVOICE_LINES_ALL -> child invoiceLines. KG InvoiceLine; chain built.
+3,Financials,Payables,AP,AP_INVOICE_DISTRIBUTIONS,No,0/10,0,0,10,,"AP_INVOICE_DISTRIBUTIONS_ALL -> child invoiceDistributions. No KG entity, no tool."
+4,Financials,Payables,AP,AP_PAYMENT_SCHEDULES,No,0/10,0,0,10,,AP_PAYMENT_SCHEDULES_ALL -> child invoiceInstallments. No KG entity.
+5,Financials,Payables,AP,AP_INVOICE_PAYMENTS,No,0/10,0,0,10,,AP_INVOICE_PAYMENTS_ALL. Payment side reached via /payablesPayments; no KG entity.
+6,Financials,Payables,AP,AP_CHECKS,No,0/10,0,0,10,,AP_CHECKS_ALL. Payment document; /payablesPayments is the REST face. No KG entity.
+7,Financials,Payables,AP,AP_HOLDS,Yes,0/10,0,0,10,entity_17_InvoiceHold_10.txt,AP_HOLDS_ALL -> /invoiceHolds. KG InvoiceHold; chain built.
+8,Financials,Payables,AP,AP_HOLD_CODES,No,0/10,0,0,10,,ap_hold_codes lookup view. Candidate dimension for hold-reason filtering; no KG entity.
+9,Financials,Payables,AP,AP_INVOICE_BATCHES,No,0/10,0,0,10,,AP_BATCHES_ALL. Invoice batch grouping; no KG entity.
+10,Financials,Payables,AP,AP_WITHHOLDING_TAX_GROUPS,No,0/10,0,0,10,,AP_AWT_GROUPS. Withholding tax group; no KG entity.
+11,Financials,Payables,AP,AP_PAYMENT_HISTORY,No,0/10,0,0,10,,AP_INVOICE_PAYMENT_HISTORY_V. No KG entity.
+12,Financials,Payables,AP,PAYMENTS,No,0/10,0,0,10,,IBY_PAYMENTS_ALL. Oracle Payments payment instruction.
+13,Financials,Payables,AP,PAYEES,No,0/10,0,0,10,,IBY_EXTERNAL_PAYEES_ALL. Payer/payee party for payments.
+14,Financials,Payables,AP,BANK_ACCOUNTS,No,0/10,0,0,10,,IBY_EXT_BANK_ACCOUNTS. Supplier bank account for payment.
+15,Financials,Payables,AP,BUSINESS_UNITS,n/a,n/a,0,0,0,,"HR_OPERATING_UNITS. Reference. Also Procurement, OM, Inventory, HCM."
+16,Financials,Payables,AP,LEGAL_ENTITIES,n/a,n/a,0,0,0,,"XLE_ENTITY_PROFILES. Reference. Also Receivables, Inventory."
+17,Financials,Payables,AP,PARTIES,n/a,n/a,0,0,0,,"HZ_PARTIES. TCA party master. Reference. Also Receivables, OM, Inventory, HCM."
+18,Financials,Payables,AP,ORG_UNITS_X,n/a,n/a,0,0,0,,HR_ALL_ORGANIZATION_UNITS_X. Reference.
+19,Financials,Payables,AP,LOCATIONS,n/a,n/a,0,0,0,,"HR_LOCATIONS. Reference. Also Receivables, Procurement."
+20,Financials,Payables,AP,PAYMENT_TERMS,n/a,n/a,0,0,0,,AP_TERMS_TL. Reference. Also Procurement.
+21,Financials,Payables,AP,PERSON_NAMES,n/a,n/a,0,0,0,,PER_PERSON_NAMES_F. Reference. Also HCM.
+22,Financials,Payables,AP,PERSONS,n/a,n/a,0,0,0,,PER_PERSONS. Reference. Also HCM.
+23,Financials,Payables,AP,WORKERS,No,0/10,0,0,10,,"PER_ALL_PEOPLE_F. No general worker entity. The Procurement Buyer chain IS built (/publicWorkers, entity_42); only the generic worker entity is missing. Also HCM, Procurement."
+24,Financials,Payables,AP,PROJECTS,No,0/10,0,0,10,,PJF_PROJECTS_ALL_VL. No KG entity.
+25,Financials,Payables,AP,PROJECT_TASKS,No,0/10,0,0,10,,PJF_TASKS_V. No KG entity. Also Procurement.
+26,Financials,Payables,AP,EXPENDITURE_TYPES,n/a,n/a,0,0,0,,PJF_EXP_TYPES_TL. Reference.
+27,Financials,Payables,AP,SUPPLIERS,Yes,0/10,0,0,10,entity_05_Supplier_10.txt,POZ_SUPPLIERS -> /suppliers. KG Supplier; chain built.
+28,Financials,Payables,AP,SUPPLIER_SITES,Yes,0/10,0,0,10,entity_06_Site_10.txt,POZ_SUPPLIER_SITES_ALL_M -> child sites. KG Site; chain built.
+29,Financials,Payables,AP,SUPPLIER_CLASSIFICATIONS,Yes,0/10,0,0,10,entity_09_Classification_10.txt,"ABSENT from the compiled table list, but the KG chain exists: /suppliers/{id}/child/businessClassifications. Add the table to the source dump."
+30,Financials,Payables,AP,SUPPLIERS_V,n/a,n/a,0,0,0,,POZ_SUPPLIERS_V. View over POZ_SUPPLIERS; not a separate entity.
+31,Financials,Payables,AP,SUPPLIER_SITES_V,n/a,n/a,0,0,0,,POZ_SUPPLIER_SITES_V. View over POZ_SUPPLIER_SITES_ALL_M.
+32,Financials,Payables,AP,PO_VENDORS,n/a,n/a,0,0,0,,Legacy synonym/back-compat view of POZ_SUPPLIERS. Not a separate entity.
+33,Financials,Payables,AP,BANK_ACCOUNTS_V,n/a,n/a,0,0,0,,IBY_EXTERNAL_BANK_ACCOUNTS_V. View.
+34,Financials,Payables,AP,BANK_ACCOUNT_USES,n/a,n/a,0,0,0,,CE_BANK_ACCT_USES_ALL. Cash Management reference.
+35,Financials,Payables,AP,CE_BANK_ACCOUNTS,n/a,n/a,0,0,0,,CE_BANK_ACCOUNTS. Cash Management reference.
+36,Financials,Payables,AP,CE_BANKS,n/a,n/a,0,0,0,,CE_BANKS_V. Cash Management reference.
+37,Financials,Payables,AP,CODE_COMBINATIONS,n/a,n/a,0,0,0,,"GL_CODE_COMBINATIONS. Owned by General Ledger; also Receivables, Procurement, HCM."
+38,Financials,Receivables,AR,AR_INVOICES,Yes,0/10,0,0,10,entity_19_ReceivablesInvoice_10.txt,RA_CUSTOMER_TRX_ALL -> /receivablesInvoices. KG ReceivablesInvoice; chain built.
+39,Financials,Receivables,AR,AR_INVOICE_LINES,Yes,0/10,0,0,10,entity_20_ReceivablesInvoiceLine_10.txt,RA_CUSTOMER_TRX_LINES_ALL -> child receivablesInvoiceLines. KG ReceivablesInvoiceLine; chain built.
+40,Financials,Receivables,AR,AR_ACCOUNTING_DISTRIBUTIONS,No,0/10,0,0,10,,RA_CUST_TRX_LINE_GL_DIST_ALL. No KG entity.
+41,Financials,Receivables,AR,AR_RECEIPTS,Yes,0/10,0,0,10,entity_23_StandardReceipt_10.txt,AR_CASH_RECEIPTS_ALL -> /standardReceipts. KG StandardReceipt plus account-level AccountReceipt; chains built.
+42,Financials,Receivables,AR,AR_RECEIPT_HISTORY,No,0/10,0,0,10,,AR_CASH_RECEIPT_HISTORY_ALL. No KG entity.
+43,Financials,Receivables,AR,AR_RECEIPT_APPLICATIONS,Yes,0/10,0,0,10,entity_24_AccountReceiptApplication_10.txt,AR_RECEIVABLE_APPLICATIONS_ALL -> child standardReceiptApplications. KG AccountReceiptApplication; chain built.
+44,Financials,Receivables,AR,AR_PAYMENT_SCHEDULES,Yes,0/10,0,0,10,entity_22_AR_PAYMENT_SCHEDULES_10.txt,AR_PAYMENT_SCHEDULES_ALL -> child transactionPaymentSchedules. KG CustomerTransaction; chain built (row marked UNGROUNDED in the old sheet).
+45,Financials,Receivables,AR,AR_TAX_LINES,Yes,0/10,0,0,10,entity_68_ReceivablesTaxLine_10.txt,ZX_LINES -> child receivablesInvoiceLineTaxLines. KG ReceivablesTaxLine; chain built.
+46,Financials,Receivables,AR,CUSTOMER_ACCOUNTS,Yes,0/10,0,0,10,entity_73_CustomerAccount_10.txt,HZ_CUST_ACCOUNTS -> /receivablesCustomerAccountActivities. KG CustomerAccount; chain built.
+47,Financials,Receivables,AR,CUSTOMER_ACCOUNT_SITES,No,0/10,0,0,10,,HZ_CUST_ACCT_SITES_ALL. No KG entity.
+48,Financials,Receivables,AR,CUSTOMER_PROFILES,No,0/10,0,0,10,,HZ_CUSTOMER_PROFILES_F. Collections profile; no KG entity.
+49,Financials,Receivables,AR,AR_SUBSCRIPTIONS,No,0/10,0,0,10,,OSS_SUBSCRIPTIONS. Subscription billing; no KG entity.
+50,Financials,Receivables,AR,TAX_REGISTRATIONS,Yes,0/10,0,0,10,entity_11_TaxRegistration_10.txt,"ZX_REGISTRATIONS, reached via POZ_SUPPLIERS.RegistryId. KG SupplierTaxRegistration; chain built. Also Order Management."
+51,Financials,Receivables,AR,AR_TRANSACTION_TYPES,n/a,n/a,0,0,0,,RA_CUST_TRX_TYPES_ALL. Reference dimension.
+52,Financials,Receivables,AR,AR_PAYMENT_TERMS,n/a,n/a,0,0,0,,RA_TERMS / RA_TERMS_TL. Reference.
+53,Financials,Receivables,AR,AR_BATCH_SOURCES,n/a,n/a,0,0,0,,RA_BATCH_SOURCES_ALL. Reference dimension; drives TransactionSource.
+54,Financials,Receivables,AR,AR_RECEIPT_METHODS,n/a,n/a,0,0,0,,AR_RECEIPT_METHODS. Reference dimension.
+55,Financials,Receivables,AR,PARTY_SITES,Yes,0/10,0,0,10,entity_08_Address_10.txt,"HZ_PARTY_SITES. KG Address; served through /suppliers?expand=addresses, not a supplier-address child. Chain built. Also Order Management."
+56,Financials,Receivables,AR,CUSTOMER_SITE_USES,n/a,n/a,0,0,0,,HZ_CUST_SITE_USES_ALL. Reference.
+57,Financials,Receivables,AR,CUSTOMER_ACCOUNT_ROLES,n/a,n/a,0,0,0,,HZ_CUST_ACCOUNT_ROLES. Reference. Also Order Management.
+58,Financials,Receivables,AR,PARTY_SITE_USES,n/a,n/a,0,0,0,,HZ_PARTY_SITE_USES. Reference.
+59,Financials,Receivables,AR,PARTY_LOCATIONS,n/a,n/a,0,0,0,,HZ_LOCATIONS. Address reference; distinct from HR_LOCATIONS. Also Inventory.
+60,Financials,Receivables,AR,CONTACT_POINTS,n/a,n/a,0,0,0,,HZ_CONTACT_POINTS. Reference.
+61,Financials,Receivables,AR,PARTY_RELATIONSHIPS,n/a,n/a,0,0,0,,HZ_RELATIONSHIPS. Reference. Also Order Management.
+62,Financials,Receivables,AR,PARTY_TAX_PROFILES,n/a,n/a,0,0,0,,ZX_PARTY_TAX_PROFILE. Reference. Also Order Management.
+63,Financials,Receivables,AR,TAX_JURISDICTIONS,n/a,n/a,0,0,0,,ZX_JURISDICTIONS_TL. Reference; joins ReceivablesTaxLine.TaxJurisdictionCode.
+64,Financials,Receivables,AR,AR_ITEM_DETAILS,n/a,n/a,0,0,0,,ITEM_DETLS. Reference.
+65,Financials,Receivables,AR,UOM,n/a,n/a,0,0,0,,"INV_UNITS_OF_MEASURE_B / _TL. Reference. Also Order Management, Inventory."
+66,Financials,Receivables,AR,PRODUCT_FISCAL_CLASSIFICATION,n/a,n/a,0,0,0,,ZX_FC_PRODUCT_FISCAL_V. View. Reference.
+67,Financials,Receivables,AR,TERRITORIES,n/a,n/a,0,0,0,,FND_TERRITORIES_VL. Country/territory reference. Also Order Management.
+68,Financials,Receivables,AR,TERRITORY_LEGACY,n/a,n/a,0,0,0,,TERRITORY. Legacy territory view; prefer FND_TERRITORIES_VL.
+69,Financials,Receivables,AR,ITEMS,n/a,n/a,0,0,0,,"EGP_SYSTEM_ITEMS_B / _TL. Item master. Reference. Also Procurement, OM, Inventory."
+70,Financials,Receivables,AR,INVENTORY_ORGANIZATIONS,n/a,n/a,0,0,0,,"INV_ORG_PARAMETERS. Reference. Also Procurement, OM, Inventory."
+71,Financials,General Ledger,GL,GL_JOURNALS,No,0/10,0,0,10,,GL_JE_HEADERS. Journal header; GL is not in the KG at all.
+72,Financials,General Ledger,GL,GL_JOURNAL_LINES,No,0/10,0,0,10,,GL_JE_LINES. Journal line; GL is not in the KG.
+73,Financials,General Ledger,GL,GL_JOURNAL_BATCHES,No,0/10,0,0,10,,GL_JE_BATCHES. Journal batch; GL is not in the KG. Also Inventory list.
+74,Financials,General Ledger,GL,GL_BALANCES,No,0/10,0,0,10,,GL_BALANCES. Account balances; GL is not in the KG.
+75,Financials,General Ledger,GL,GL_LEDGERS,No,0/10,0,0,10,,GL_LEDGERS. Ledger definition; GL is not in the KG. Also Receivables list.
+76,Financials,General Ledger,GL,GL_PERIODS,No,0/10,0,0,10,,GL_PERIODS. Accounting period; GL is not in the KG. Also Receivables list.
+77,Financials,General Ledger,GL,GL_PERIOD_STATUSES,n/a,n/a,0,0,0,,GL_PERIOD_STATUSES. Reference; open/closed state per ledger and period.
+78,Financials,General Ledger,GL,GL_LOOKUPS,n/a,n/a,0,0,0,,GL_LOOKUPS. Reference.
+79,Financials,General Ledger,GL,GL_JE_SOURCES,n/a,n/a,0,0,0,,GL_JE_SOURCES / _B / _TL. Reference dimension.
+80,Financials,General Ledger,GL,GL_JE_CATEGORIES,n/a,n/a,0,0,0,,GL_JE_CATEGORIES. Reference dimension.
+81,Financials,General Ledger,GL,GL_JE_LINES_RECON,n/a,n/a,0,0,0,,GL_JE_LINES_RECON. Reconciliation plumbing.
+82,Financials,General Ledger,GL,GL_IMPORT_REFERENCES,n/a,n/a,0,0,0,,"GL_IMPORT_REFERENCES. Subledger-to-GL link. Also Receivables, Inventory."
+83,Financials,General Ledger,GL,GL_DAILY_CONVERSION_TYPES,n/a,n/a,0,0,0,,GL_DAILY_CONVERSION_TYPES. Currency rate type reference.
+84,Financials,General Ledger,GL,GL_DAILY_RATES,n/a,n/a,0,0,0,,GL_DAILY_RATES. Currency rates.
+85,Financials,General Ledger,GL,FND_TREE_NODE,n/a,n/a,0,0,0,,FND_TREE_NODE. Hierarchy plumbing.
+86,Financials,General Ledger,GL,FND_TREE_VERSION,n/a,n/a,0,0,0,,FND_TREE_VERSION_VL. Hierarchy plumbing.
+87,Financials,General Ledger,GL,FND_VS_VALUE_SETS,n/a,n/a,0,0,0,,FND_VS_VALUE_SETS. Value-set definition plumbing.
+88,Financials,General Ledger,GL,FND_VS_VALUES,n/a,n/a,0,0,0,,FND_VS_VALUES_VL. Value-set values.
+89,Financials,General Ledger,GL,FND_KF_SEGMENT_INSTANCES,n/a,n/a,0,0,0,,FND_KF_SEGMENT_INSTANCES. Key-flex plumbing.
+90,Financials,General Ledger,GL,FND_KF_SEGMENTS,n/a,n/a,0,0,0,,FND_KF_SEGMENTS_B. Key-flex plumbing.
+91,Financials,General Ledger,GL,FND_KF_STR_INSTANCES,n/a,n/a,0,0,0,,FND_KF_STR_INSTANCES_B. Key-flex plumbing.
+92,Financials,General Ledger,GL,FND_KF_LABELED_SEGMENTS,n/a,n/a,0,0,0,,FND_KF_LABELED_SEGMENTS. Key-flex plumbing.
+93,Financials,General Ledger,GL,FND_FLEX_VALUES,n/a,n/a,0,0,0,,FND_FLEX_VALUES / _TL / _VL. Flexfield values.
+94,Financials,General Ledger,GL,FND_FLEX_VALUE_SETS,n/a,n/a,0,0,0,,FND_FLEX_VALUE_SETS. Flexfield plumbing.
+95,Financials,General Ledger,GL,XLA_AE_LINES,n/a,n/a,0,0,0,,"XLA_AE_LINES. Subledger accounting entry line. Also Receivables, Inventory."
+96,Financials,General Ledger,GL,XLA_AE_HEADERS,n/a,n/a,0,0,0,,"XLA_AE_HEADERS. Subledger accounting entry header. Also Receivables, Inventory."
+97,Financials,General Ledger,GL,XLA_EVENTS,n/a,n/a,0,0,0,,XLA_EVENTS. Subledger accounting event. Also Receivables.
+98,Financials,General Ledger,GL,XLA_TRANSACTION_ENTITIES,n/a,n/a,0,0,0,,XLA_TRANSACTION_ENTITIES. Subledger accounting plumbing. Also Receivables.
+99,Financials,General Ledger,GL,XLA_TRANSACTION_HEADERS,n/a,n/a,0,0,0,,XLA_TRANSACTION_HEADERS. Subledger accounting plumbing.
+100,Financials,General Ledger,GL,XLA_DISTRIBUTION_LINKS,n/a,n/a,0,0,0,,XLA_DISTRIBUTION_LINKS. Subledger accounting plumbing. Also Inventory.
+101,SCM & Procurement,Procurement,PO,PO_HEADERS,Yes,0/10,0,0,10,entity_01_PurchaseOrder_10.txt,PO_HEADERS_ALL -> /purchaseOrders. KG PurchaseOrder; chain built.
+102,SCM & Procurement,Procurement,PO,PO_LINES,Yes,0/10,0,0,10,entity_02_PurchaseOrderLine_10.txt,PO_LINES_ALL -> child lines. KG PurchaseOrderLine; chain built.
+103,SCM & Procurement,Procurement,PO,PO_SCHEDULES,Yes,0/10,0,0,10,entity_03_POSchedule_10.txt,PO_LINE_LOCATIONS_ALL -> /purchaseOrderSchedules. KG POSchedule; chain built.
+104,SCM & Procurement,Procurement,PO,PO_DISTRIBUTIONS,Yes,0/10,0,0,10,entity_04_PODistribution_10.txt,PO_DISTRIBUTIONS_ALL -> four-level nested child distributions. KG PODistribution; chain built.
+105,SCM & Procurement,Procurement,PO,PO_DOCUMENT_TYPES,n/a,n/a,0,0,0,,PO_DOCUMENT_TYPES_ALL. Reference dimension.
+106,SCM & Procurement,Procurement,PO,PO_DOC_STYLES,n/a,n/a,0,0,0,,PO_DOC_STYLE_HEADERS. Reference.
+107,SCM & Procurement,Procurement,PO,PO_LINE_TYPES,n/a,n/a,0,0,0,,PO_LINE_TYPES. Reference dimension; drives LineType Goods/Services.
+108,SCM & Procurement,Procurement,PO,REQUISITIONS,No,0/10,0,0,10,,POR_REQUISITION_HEADERS_ALL. Requisition header; no KG entity.
+109,SCM & Procurement,Procurement,PO,REQUISITION_LINES,No,0/10,0,0,10,,POR_REQUISITION_LINES_ALL. Requisition line; no KG entity.
+110,SCM & Procurement,Procurement,PO,REQUISITION_DISTRIBUTIONS,No,0/10,0,0,10,,POR_REQ_DISTRIBUTIONS_ALL. Requisition distribution; no KG entity.
+111,SCM & Procurement,Procurement,PO,RECEIVING_TRANSACTIONS,No,0/10,0,0,10,,RCV_TRANSACTIONS. 403 Forbidden for this user; no KG entity. Also OM.
+112,SCM & Procurement,Procurement,PO,RECEIVING_SHIPMENTS,No,0/10,0,0,10,,RCV_SHIPMENT_HEADERS. Lookup-by-receipt only; no KG entity. Also OM.
+113,SCM & Procurement,Procurement,PO,RECEIVING_SHIPMENT_LINES,No,0/10,0,0,10,,RCV_SHIPMENT_LINES. Lookup-by-receipt only; no KG entity. Also OM.
+114,SCM & Procurement,Procurement,PO,SUPPLIER_CONTACTS,Yes,0/10,0,0,10,entity_07_Contact_10.txt,POZ_SUPPLIER_CONTACTS_V -> child contacts. KG Contact; chain built.
+115,SCM & Procurement,Procurement,PO,BUSINESS_UNITS_V,n/a,n/a,0,0,0,,FUN_NAMES_BUSINESS_UNITS_V. View; prefer HR_OPERATING_UNITS.
+116,SCM & Procurement,Procurement,PO,EMAIL_ADDRESSES,n/a,n/a,0,0,0,,PER_EMAIL_ADDRESSES. Reference. Also HCM.
+117,SCM & Procurement,Procurement,PO,USERS,n/a,n/a,0,0,0,,PER_USERS. Reference. Also HCM.
+118,SCM & Procurement,Procurement,PO,PROJECTS_TL,n/a,n/a,0,0,0,,PJF_PROJECTS_ALL_TL. Translation view of PROJECTS.
+119,SCM & Procurement,Procurement,PO,ITEM_CATEGORIES,n/a,n/a,0,0,0,,EGP_ITEM_CATEGORIES. Item-to-category assignment. Also Order Management.
+120,SCM & Procurement,Procurement,PO,ITEM_CATEGORIES_B,n/a,n/a,0,0,0,,EGP_CATEGORIES_B. Category definition. Also Order Management.
+121,SCM & Procurement,Procurement,PO,ITEM_CATEGORY_SETS,n/a,n/a,0,0,0,,EGP_CATEGORY_SETS_B. Category-set definition. Also Order Management.
+122,SCM & Procurement,Procurement,PO,INVENTORY_ORG_DEFINITIONS,n/a,n/a,0,0,0,,"INV_ORGANIZATION_DEFINITIONS_V. Reference. Also OM, Inventory."
+123,SCM & Procurement,Procurement,PO,HR_LOCATIONS_ALL,n/a,n/a,0,0,0,,HR_LOCATIONS_ALL. View over HR_LOCATIONS. Also Order Management.
+124,SCM & Procurement,Procurement,PO,SUPPLIER_SITES_ALL,n/a,n/a,0,0,0,,PO_DISTRIBUTIONS is a legacy view; supplier-site master is POZ_SUPPLIER_SITES_ALL_M (row 28).
+125,SCM & Procurement,Order Management,OM,SALES_ORDERS,No,0/10,0,0,10,,DOO_HEADERS_ALL -> /salesOrders. No KG entity.
+126,SCM & Procurement,Order Management,OM,SALES_ORDER_LINES,No,0/10,0,0,10,,DOO_LINES_ALL -> child lines. No KG entity.
+127,SCM & Procurement,Order Management,OM,FULFILLMENT_LINES,No,0/10,0,0,10,,DOO_FULFILL_LINES_ALL. No KG entity.
+128,SCM & Procurement,Order Management,OM,ORCHESTRATION_GROUPS,No,0/10,0,0,10,,DOO_ORCHESTRATION_GROUPS. Fulfillment orchestration; no KG entity.
+129,SCM & Procurement,Order Management,OM,DELIVERIES,No,0/10,0,0,10,,WSH_NEW_DELIVERIES. No KG entity. Also Inventory.
+130,SCM & Procurement,Order Management,OM,DELIVERY_DETAILS,No,0/10,0,0,10,,WSH_DELIVERY_DETAILS. No KG entity. Also Inventory.
+131,SCM & Procurement,Order Management,OM,MOVE_ORDERS,No,0/10,0,0,10,,INV_TXN_REQUEST_HEADERS. No KG entity.
+132,SCM & Procurement,Order Management,OM,MOVE_ORDER_LINES,No,0/10,0,0,10,,INV_TXN_REQUEST_LINES. No KG entity.
+133,SCM & Procurement,Order Management,OM,ONHAND_QUANTITIES,No,0/10,0,0,10,,INV_ONHAND_QUANTITIES_DETAIL. No KG entity. Also Inventory.
+134,SCM & Procurement,Order Management,OM,STANDARD_COSTS,No,0/10,0,0,10,,CST_STD_COSTS. No KG entity. Also Inventory.
+135,SCM & Procurement,Order Management,OM,CARRIERS,No,0/10,0,0,10,,WSH_CARRIERS_V. Shipping carrier reference; no KG entity.
+136,SCM & Procurement,Order Management,OM,INVENTORY_TRANSACTIONS,No,0/10,0,0,10,,"INV_MATERIAL_TXNS. No KG entity. Also Procurement, Inventory."
+137,SCM & Procurement,Order Management,OM,INVENTORY_TRANSACTION_TYPES,n/a,n/a,0,0,0,,INV_TRANSACTION_TYPES / _VL. Reference dimension. Also Inventory.
+138,SCM & Procurement,Order Management,OM,TRANSACTION_SOURCES,n/a,n/a,0,0,0,,INV_TXN_SOURCE_TYPES_VL / _TL. Reference dimension. Also Inventory.
+139,SCM & Procurement,Order Management,OM,LOOKUPS,n/a,n/a,0,0,0,,FND_LOOKUP_VALUES / _VL. Reference; source of many display codes.
+140,SCM & Procurement,Order Management,OM,FULFILLMENT_LINE_DETAILS,n/a,n/a,0,0,0,,DOO_FULFILL_LINE_DETAILS. Plumbing.
+141,SCM & Procurement,Order Management,OM,PROCESS_STEPS,n/a,n/a,0,0,0,,DOO_PROCESS_STEPS_B / _TL. Orchestration plumbing.
+142,SCM & Procurement,Order Management,OM,PROCESS_DEFINITIONS,n/a,n/a,0,0,0,,DOO_PROCESS_DEFINITIONS_B. Orchestration plumbing.
+143,SCM & Procurement,Order Management,OM,PROCESS_STEP_INSTANCES,n/a,n/a,0,0,0,,DOO_PROCESS_STEP_INSTANCES. Orchestration plumbing.
+144,SCM & Procurement,Order Management,OM,INVENTORY_UNIT_TRANSACTIONS,n/a,n/a,0,0,0,,INV_UNIT_TRANSACTIONS. Interface plumbing.
+145,SCM & Procurement,Order Management,OM,TRANSACTIONS_INTERFACE,n/a,n/a,0,0,0,,INV_TRANSACTIONS_INTERFACE. Interface staging; not a query view.
+146,SCM & Procurement,Order Management,OM,MATERIAL_TXNS_TEMP,n/a,n/a,0,0,0,,INV_MATERIAL_TXNS_TEMP. Interface staging. Also Inventory.
+147,SCM & Procurement,Order Management,OM,LOT_NUMBERS,n/a,n/a,0,0,0,,INV_TRANSACTION_LOT_NUMBERS / INV_LOT_NUMBERS. Lot reference.
+148,SCM & Procurement,Order Management,OM,MATERIAL_STATUSES,n/a,n/a,0,0,0,,INV_MATERIAL_STATUSES_VL. Reference dimension.
+149,SCM & Procurement,Order Management,OM,ITEM_LOCATIONS,n/a,n/a,0,0,0,,"INV_ITEM_LOCATIONS. Subinventory locator reference. Also Procurement, Inventory."
+150,SCM & Procurement,Order Management,OM,ITEM_CLASSES,n/a,n/a,0,0,0,,EGP_ITEM_CLASSES_TL / _VL. Reference.
+151,SCM & Procurement,Order Management,OM,CATEGORY_SETS,n/a,n/a,0,0,0,,EGP_CATEGORY_SETS_VL / _B / _TL. Reference.
+152,SCM & Procurement,Order Management,OM,ITEM_CATEGORY_ASSIGNMENTS,n/a,n/a,0,0,0,,EGP_ITEM_CAT_ASSIGNMENTS. Plumbing.
+153,SCM & Procurement,Order Management,OM,ORDER_ADDRESSES,n/a,n/a,0,0,0,,DOO_ORDER_ADDRESSES. Plumbing. Also Inventory.
+154,SCM & Procurement,Order Management,OM,ORG_CONTACTS,n/a,n/a,0,0,0,,HZ_ORG_CONTACTS. Reference.
+155,SCM & Procurement,Order Management,OM,INTERORG_PARAMETERS,n/a,n/a,0,0,0,,INV_INTERORG_PARAMETERS. Reference.
+156,SCM & Procurement,Order Management,OM,ORG_UNITS_ALL,n/a,n/a,0,0,0,,"HR_ALL_ORGANIZATION_UNITS. Reference. Also Receivables, Inventory."
+157,SCM & Procurement,Order Management,OM,ORG_UNIT_CLASSIFICATIONS,n/a,n/a,0,0,0,,HR_ORG_UNIT_CLASSIFICATIONS_F / HR_ORGANIZATION_UNITS_F_TL. Reference.
+158,SCM & Procurement,Order Management,OM,DELIVERY_ASSIGNMENTS,n/a,n/a,0,0,0,,WSH_DELIVERY_ASSIGNMENTS. Plumbing. Also Inventory.
+159,SCM & Procurement,Order Management,OM,LOT_SERIAL_NUMBERS,n/a,n/a,0,0,0,,DOO_LOT_SERIAL_NUMBERS. Plumbing.
+160,SCM & Procurement,Order Management,OM,PICK_GROUPING_RULES,n/a,n/a,0,0,0,,INV_PICK_GROUPING_RULES_VL. Reference.
+161,SCM & Procurement,Order Management,OM,ITEM_CLASSES_VL,n/a,n/a,0,0,0,,EGP_ITEM_CLASSES_VL / EGP_SYSTEM_ITEMS_VL / INV_UNITS_OF_MEASURE_VL. Views.
+162,SCM & Procurement,Inventory,INV,PICK_SLIPS,No,0/10,0,0,10,,INV_PICK_SLIP_NUMBERS. No KG entity.
+163,SCM & Procurement,Inventory,INV,RESERVATIONS,No,0/10,0,0,10,,INV_RESERVATIONS. No KG entity.
+164,SCM & Procurement,Inventory,INV,SUBINVENTORIES,No,0/10,0,0,10,,INV_SECONDARY_INVENTORIES. No KG entity.
+165,SCM & Procurement,Inventory,INV,SUPPLY,No,0/10,0,0,10,,RCV_SUPPLY / INV_SUPPLY. Supply availability; no KG entity.
+166,SCM & Procurement,Inventory,INV,LEGAL_REGISTRATIONS,n/a,n/a,0,0,0,,XLE_REGISTRATIONS. Reference.
+167,SCM & Procurement,Inventory,INV,ITEM_EFFICIENCY,n/a,n/a,0,0,0,,EGO_ITEM_EFF_B. Reference.
+168,HCM,Global HR,HR,ASSIGNMENTS,No,0/10,0,0,10,,PER_ALL_ASSIGNMENTS_F. Employment assignment; no KG entity. Also Payroll.
+169,HCM,Global HR,HR,ASSIGNMENTS_M,n/a,n/a,0,0,0,,PER_ALL_ASSIGNMENTS_M. Multi-period view of ASSIGNMENTS.
+170,HCM,Global HR,HR,DEPARTMENTS,No,0/10,0,0,10,,PER_DEPARTMENTS. No KG entity.
+171,HCM,Global HR,HR,JOBS,No,0/10,0,0,10,,PER_JOBS. No KG entity.
+172,HCM,Global HR,HR,JOB_FAMILIES,No,0/10,0,0,10,,PER_JOB_FAMILY_F_VL / _TL. No KG entity.
+173,HCM,Global HR,HR,GRADES,No,0/10,0,0,10,,PER_GRADES_F / _TL / PER_GRADES. No KG entity.
+174,HCM,Global HR,HR,POSITIONS,No,0/10,0,0,10,,HR_ALL_POSITIONS / _F. No KG entity.
+175,HCM,Global HR,HR,PERIODS_OF_SERVICE,No,0/10,0,0,10,,PER_PERIODS_OF_SERVICE. No KG entity. Also Absence Management.
+176,HCM,Global HR,HR,ORG_UNITS,n/a,n/a,0,0,0,,HR_ORGANIZATION_UNITS. Reference.
+177,HCM,Global HR,HR,PERSON_LEGISLATIVE,n/a,n/a,0,0,0,,PER_PEOPLE_LEGISLATIVE_F. Reference.
+178,HCM,Global HR,HR,NATIONAL_IDENTIFIERS,n/a,n/a,0,0,0,,PER_NATIONAL_IDENTIFIERS. Reference; sensitive.
+179,HCM,Global HR,HR,PERSON_ADDRESSES,n/a,n/a,0,0,0,,PER_PERSON_ADDRESSES_V / PER_ADDRESSES_F / PER_LOC_ADDRESS_USAGES_F. Reference.
+180,HCM,Global HR,HR,PEOPLE_GROUPS,n/a,n/a,0,0,0,,PER_PEOPLE_GROUPS. Reference.
+181,HCM,Global HR,HR,ASSIGNMENT_SUPERVISORS,n/a,n/a,0,0,0,,PER_ASSIGNMENT_SUPERVISORS_F. Relation plumbing.
+182,HCM,Global HR,HR,DEPT_TREE,n/a,n/a,0,0,0,,PER_DEPT_TREE_NODE_V. Hierarchy view.
+183,HCM,Global HR,HR,ASSIGNMENT_STATUS_TYPES,n/a,n/a,0,0,0,,PER_ASSIGNMENT_STATUS_TYPES_VL / per_assignment_status_types. Reference dimension.
+184,HCM,Global HR,HR,PERSON_TYPES,n/a,n/a,0,0,0,,PER_PERSON_TYPES_TL. Reference dimension.
+185,HCM,Global HR,HR,GRADE_STEPS,n/a,n/a,0,0,0,,PER_GRADE_STEPS_F_VL. Reference.
+186,HCM,Global HR,HR,GRADE_STEP_ASSIGNMENTS,n/a,n/a,0,0,0,,PER_ASSIGN_GRADE_STEPS_F. Plumbing.
+187,HCM,Global HR,HR,CITIZENSHIPS,n/a,n/a,0,0,0,,PER_CITIZENSHIPS. Reference; sensitive.
+188,HCM,Global HR,HR,PHONES,n/a,n/a,0,0,0,,PER_PHONES. Reference.
+189,HCM,Global HR,HR,LEGAL_EMPLOYERS,n/a,n/a,0,0,0,,per_legal_employers. Reference. Also Absence Management.
+190,HCM,Absence Management,ANC,ABSENCE_ENTRIES,No,0/10,0,0,10,,anc_per_abs_entries. Absence record; no KG entity.
+191,HCM,Absence Management,ANC,ABSENCE_TYPES,No,0/10,0,0,10,,anc_absence_types_f_tl / anc_absence_types_vl. No KG entity.
+192,HCM,Absence Management,ANC,ABSENCE_PLANS,No,0/10,0,0,10,,anc_absence_plans_f / _tl. No KG entity.
+193,HCM,Absence Management,ANC,ABSENCE_PLAN_ENROLLMENTS,No,0/10,0,0,10,,anc_per_plan_enrollment. No KG entity.
+194,HCM,Absence Management,ANC,ACCRUAL_ENTRIES,No,0/10,0,0,10,,anc_per_accrual_entries. No KG entity.
+195,HCM,Absence Management,ANC,ABSENCE_TYPE_ENTRIES,n/a,n/a,0,0,0,,anc_per_abs_type_entries. Plumbing; prefer ABSENCE_ENTRIES.
+196,HCM,Absence Management,ANC,ABSENCE_REASONS,n/a,n/a,0,0,0,,anc_absence_type_reasons_f. Reference dimension.
+197,HCM,Absence Management,ANC,ACCRUAL_ENTRY_DETAILS,n/a,n/a,0,0,0,,Source list spells this nc_per_acrl_entry_dtls; the physical table is anc_per_acrl_entry_dtls. Plumbing.
+198,HCM,Absence Management,ANC,SCHEDULES,n/a,n/a,0,0,0,,zmm_sr_schedules_vl. Work-schedule reference.
+199,HCM,Absence Management,ANC,SCHEDULE_DETAILS,n/a,n/a,0,0,0,,zmm_sr_schedule_dtls. Work-schedule plumbing.
+200,HCM,Absence Management,ANC,SHIFTS,n/a,n/a,0,0,0,,zmm_sr_shifts_vl. Work-schedule reference.
+201,HCM,Absence Management,ANC,SCHEDULE_ASSIGNMENTS,n/a,n/a,0,0,0,,per_schedule_assignments. Plumbing.
+202,HCM,Payroll,PAY,PAYROLLS,No,0/10,0,0,10,,PAY_ALL_PAYROLLS_F / pay_all_payrolls_f. No KG entity.
+203,HCM,Payroll,PAY,PAYROLL_ACTIONS,No,0/10,0,0,10,,pay_payroll_actions. No KG entity.
+204,HCM,Payroll,PAY,PAYROLL_ASSIGNMENTS,No,0/10,0,0,10,,pay_payroll_assignments. No KG entity.
+205,HCM,Payroll,PAY,ELEMENT_TYPES,No,0/10,0,0,10,,pay_element_types_f / _tl / _vl. No KG entity.
+206,HCM,Payroll,PAY,PAY_RUN_RESULTS,No,0/10,0,0,10,,pay_run_results. No KG entity.
+207,HCM,Payroll,PAY,TIME_PERIODS,No,0/10,0,0,10,,pay_time_periods. No KG entity.
+208,HCM,Payroll,PAY,DIR_CARDS,No,0/10,0,0,10,,pay_dir_cards_f. Payroll cost allocation; no KG entity.
+209,HCM,Payroll,PAY,DIR_CARD_DEFINITIONS,n/a,n/a,0,0,0,,pay_dir_card_definitions_vl / pay_dir_card_comp_defs_vl. Reference.
+210,HCM,Payroll,PAY,DIR_CARD_COMPONENTS,n/a,n/a,0,0,0,,pay_dir_card_components_f / pay_dir_comp_details_f. Plumbing.
+211,HCM,Payroll,PAY,DIR_REP_CARD_USAGES,n/a,n/a,0,0,0,,pay_dir_rep_card_usages_f. Plumbing.
+212,HCM,Payroll,PAY,INPUT_VALUES,n/a,n/a,0,0,0,,pay_input_values_f / _tl / _vl. Element input values.
+213,HCM,Payroll,PAY,RUN_RESULT_VALUES,n/a,n/a,0,0,0,,pay_run_result_values. Plumbing.
+214,HCM,Payroll,PAY,ELEMENT_CLASSIFICATIONS,n/a,n/a,0,0,0,,pay_ele_classifications / _tl. Reference dimension.
+215,HCM,Payroll,PAY,PAYROLL_REL_ACTIONS,n/a,n/a,0,0,0,,pay_payroll_rel_actions. Plumbing.
+216,HCM,Payroll,PAY,PAY_RELATIONSHIPS,n/a,n/a,0,0,0,,pay_pay_relationships_dn. Plumbing.

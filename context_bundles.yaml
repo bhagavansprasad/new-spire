@@ -1,0 +1,1079 @@
+bundles:
+  # ── project root (content files only; tooling and secrets excluded) ──
+  root:
+  - README.md
+  - how-to-run.md
+  - prompt_coverage.md
+  - build_context.py
+  - context_bundles.yaml
+  - pyproject.toml
+  - requirements.txt
+  - requirements-dev.txt
+  - personas.example.yaml
+  - src/spire/config.py
+  - src/spire/diagnostics.py
+  - docs/plan/WORKING_STYLE.md
+  # Removed 2026-11-27. Twenty paths used to be listed here and below that
+  # no longer exist: docs/plan/{PLAN,Phase_01_Audit_and_Baseline,
+  # TEMPLATE_Session_Entry,SESSION_STARTUP_CHECKLIST,HANDOFF}.md,
+  # docs/design/{FEATURES,SQL_OVERLAY_POC,INVOICE_STATUS_ACCEPTANCE}.md,
+  # docs/prompts/SURFACE.md, and all ten docs/phase-3/sample_and_disclose/
+  # files. They were deleted in 678066f "cleanup" (2026-11-17) and this
+  # manifest was never updated, so every build printed "listed path not
+  # found" and silently omitted them from the bundle. The roll-up docs that
+  # replace them live in the `plan` bundle below.
+  - docs/design/ARCHITECTURE.md
+  - docs/design/AUDIT.md
+  - docs/design/CACHING.md
+  - docs/design/sql_overlay/EXTENDING.md
+  - docs/design/sql_overlay/POC2_SKETCH.md
+  - docs/design/sql_overlay/supplier_schema.csv
+  - docs/design/sql_overlay/acceptance/01.sql
+  - docs/design/sql_overlay/acceptance/02.sql
+  - docs/design/sql_overlay/acceptance/03.sql
+  - docs/design/sql_overlay/acceptance/04.sql
+  - docs/design/sql_overlay/acceptance/05.sql
+  - docs/design/sql_overlay/acceptance/plans_2026-10-07.txt
+  - docs/design/sql_overlay/acceptance/run_2026-10-07.log
+  - docs/reference/spire_fusion_endpoints_reference.md
+  - docs/reference/data/spire_tools_modules.xlsx
+  - tests/spire_sme_validation_checklist.md
+  - spire-functions.sh
+  - spire-host.sh
+  - spire-docker.sh
+  - runsql.sh
+  - request.xml
+  - SPIRE-PORTS.env
+  - docs/design/diagrams/01_kg_as_mcp_tool.puml
+  - docs/design/diagrams/02_kg_as_preLLM.puml
+  - docs/design/diagrams/03_static_kg_summary_prompt.puml
+  - docs/design/diagrams/04_Hybrid_kg.puml
+  - .gitignore
+  - .github/copilot-instructions.md
+  - Quick_how_to_run.md
+  - docs/README.md
+
+  # ── the master plan + its append-only status log ──
+  # This bundle is exactly what a new window needs to resume work.
+  plan:
+  # Current state only. A resuming window reads this to know where it
+  # is and what to do next. Reference material (the master plan, the
+  # playbook, the endpoints reference) lives in `reference` and is
+  # loaded on demand — not read start to finish.
+  #
+  # Re-pointed 2026-11-27, then 2026-11-28. This bundle used to open with
+  # HANDOFF.md, which no longer exists; after the drift cleanup it would
+  # have held only two files, neither of which says where the work stands.
+  #
+  # 2026-11-28: the dated SESSION_STATUS snapshot and the Phase 1 handover
+  # were moved to `history`. This bundle's own rule is below — "does a
+  # resuming window need this to know where it is and what to do next?" —
+  # and a 9-day-old snapshot of a branch that has since moved answers no.
+  # It was also the FIRST file here, so every resuming window opened with
+  # stale state. Lead with the live queue instead.
+  #
+  # 2026-11-30: HANDOFF.md leads, and carries no date in its name. A handoff
+  # is living state that is overwritten each session; a dated name implies a
+  # series that accumulates and forces the next window to work out which one
+  # is current. The date lives in the file's own "Last updated" line.
+  - docs/plan/sme_prompts_status/HANDOFF.md
+  - docs/plan/sme_prompts_status/README.md
+  - docs/plan/sme_prompts_status/FIX_PLAN.md
+  - docs/plan/sme_prompts_status/MODULE_STATUS_2026-11-29.md
+  - docs/plan/sme_prompts_status/BASELINE_2026-11-30.md
+  - docs/plan/sme_prompts_status/PROCUREMENT_2026-11-30.md
+  - docs/plan/sme_prompts_status/SUPPLIER_2026-11-30.md
+  - docs/plan/sme_prompts_status/COVERAGE_PLAN.md
+  # Dated coverage snapshot (2026-12-05). The first point at which every
+  # grounded entity is measured: what the Status=No rows actually mean, and
+  # why 52 of them are three different problems rather than one.
+  - docs/plan/sme_prompts_status/COVERAGE_REMAINING_2026-12-05.md
+  # Dated per-window handoffs. Window 24's merged unregistered, which left
+  # test_bundle_manifest RED on master; registered here so the guard covers
+  # the series rather than needing a fix at every merge.
+  - docs/fusion_applications/handoffs/24_Coverage-Payroll-Recruiting-CM.md
+  - docs/fusion_applications/handoffs/25_Recruiting-Completion.md
+  - docs/fusion_applications/handoffs/27_Benefits-Module.md
+  # Window 29 (2026-12-10). Registered on WRITE, not on the next merge — the
+  # guard reads git ls-files, so a handoff added here and committed in the same
+  # step cannot redden master later.
+  - docs/fusion_applications/handoffs/30_WorkSchedule.md
+  # Window 04 (2026-12-18). Financials module 2 (Cash Management): the handoff,
+  # the investigation (S1-S7 incl. the D-6 scorecard and the Appendix E walk)
+  # and the Cash Management dossier. Registered on write.
+  - docs/fusion_applications/handoffs/04_Financials-CashManagementModule.md
+  - docs/fusion_applications/investigations/WINDOW04_CASHMANAGEMENT_INVESTIGATION.md
+  - docs/fusion_applications/dossiers/financials/cashmanagement_DOSSIER.md
+  # Window 06 (2026-12-19). Financials module 4 (Payables): the investigation
+  # (S1-S7 incl. the D-6 scorecard and the Appendix E walk), the Payables
+  # dossier and the next-window brief. Registered on write, like Window 04.
+  - docs/fusion_applications/handoffs/06_Financials-PayablesModule.md
+  - docs/fusion_applications/handoffs/07_Financials-PaymentsReceivablesRevenueManagement.md
+  - docs/fusion_applications/investigations/WINDOW06_PAYABLES_INVESTIGATION.md
+  - docs/fusion_applications/dossiers/financials/payables_DOSSIER.md
+  # RETIRED 2026-12-11: ENTITY_STATUS.md and ENTITY_STATUS.csv were deleted.
+  # They held 78 rows against the workbook's 161 and could not represent any
+  # row above 78. The table of record is the workbook below. Do not re-add
+  # either file — test_bundle_manifest reads git ls-files, so an entry for a
+  # deleted file fails test_no_bundle_entry_is_missing_from_the_tree.
+  # The workbook rendering of the entity set, added with "Adding master
+  # entities" (dcd49f0) without a bundle entry — which fails
+  # test_bundle_manifest.py, since it reads git ls-files.
+  - docs/plan/sme_prompts_status/ENTITY_MASTER.xlsx
+  # The analysis behind the entity rows (2026-12-01): per-prompt scoring for
+  # the measured entities, the file:line mechanism behind each defect, and
+  # the fix order. The workbook (Entity_Track.v1) says WHAT each row scores;
+  # this says WHY.
+  - docs/plan/sme_prompts_status/ENTITY_FAILURE_ANALYSIS.md
+  - docs/plan/sme_prompts_status/MODULE_TRACKER.csv
+  # The wider entity catalog (2026-12-03). V2 is the 216-table view built from
+  # the compiled AP/AR/GL + OM/PO/INV + HCM table dumps; UNIVERSE is the
+  # deduplicated union of that with the 74 measured entities, so it is the one
+  # to read when asking "how many entities are there really". The table of
+  # record for measured scores is the workbook
+  # docs/Fusion_Entity_Generatiion/Spire_Entity_Tracking_v.01.xlsx.
+  - docs/plan/sme_prompts_status/ENTITY_STATUS_V2.csv
+  - docs/plan/sme_prompts_status/ENTITY_UNIVERSE.csv
+  # The ONE entity set to track (2026-12-03). ENTITY_MASTER.csv is the list;
+  # ENTITY_MASTER_REJECTED.csv is the decision record for every label dropped,
+  # with what covers it; ENTITY_MASTER_RATIONALE.md states the three-test rule
+  # that was applied to both source lists. Read the rationale before disputing
+  # an exclusion - the reason is there.
+  - docs/plan/sme_prompts_status/ENTITY_MASTER.csv
+  - docs/plan/sme_prompts_status/ENTITY_MASTER_REJECTED.csv
+  - docs/plan/sme_prompts_status/ENTITY_MASTER_RATIONALE.md
+  # Per-label answer to "why was this SME entity dropped" (2026-12-03): all 35
+  # excluded labels in three classes, each with its table count and what covers
+  # it, plus the 147 + 133 = 280 reconciliation.
+  - docs/plan/sme_prompts_status/ENTITY_MASTER_SME_EXCLUSIONS.md
+  - docs/fusion_applications/fixes/FIX_PLAN.md
+  # Batch A root-cause investigation (2026-12-03). The retired ENTITY_STATUS.csv
+  # recorded what each AP invoice-family prompt scored; this says why, per
+  # defect, with the
+  # file:line cause and the measurement that would falsify the fix. Starts at
+  # F-095 in FIX_PLAN.md.
+  - docs/fusion_applications/investigations/BATCH_A_DEFECT_INVESTIGATION.md
+  # Batch B root-cause investigation (2026-12-03). Same shape for the three
+  # Supplier children (Address, Classification, TaxRegistration): the five
+  # fails traced to file:line, with the pod measurement for each.
+  - docs/fusion_applications/investigations/BATCH_B_DEFECT_INVESTIGATION.md
+  # Batch C root-cause investigation (2026-12-04). The AR transaction family
+  # (rows 23, 24, 72): eight defects plus the cross-module misroute, each with
+  # the file:line cause, the pod measurement and the falsifier.
+  - docs/fusion_applications/investigations/BATCH_C_DEFECT_INVESTIGATION.md
+  - docs/fusion_applications/investigations/BATCH_D_DEFECT_INVESTIGATION.md
+  # Batch E root-cause investigation (2026-12-04). The AR customer-account
+  # family (rows 73-77): nine defects, dominated by account children losing
+  # the parse to their top-level namesakes, each with the file:line cause,
+  # the pod measurement and the falsifier.
+  - docs/fusion_applications/investigations/BATCH_E_DEFECT_INVESTIGATION.md
+  # Batch F root-cause investigation (2026-12-04). Suppliers, Sites and Buyer
+  # (rows 9, 10, 46): nine of thirteen fails were one inert entity (Buyer had
+  # an EntitySpec and a tool but no kg_entity_tool row) and one silent filter
+  # semantic (a case-sensitive LIKE).
+  - docs/fusion_applications/investigations/BATCH_F_DEFECT_INVESTIGATION.md
+  # Window 17 module regression investigation (2026-12-05). The three module
+  # acceptance sets (rows 2, 3, 4): the Procurement/Supplier regressions were
+  # the pod, proven by a same-window entity control; one Receivables fail is a
+  # real defect (F-096, credit memo by-id reads the dead route).
+  - docs/fusion_applications/investigations/WINDOW17_MODULE_REGRESSION_INVESTIGATION.md
+  # Window 18 baseline regression sweep (2026-12-05). All 29 Status=Yes rows
+  # re-run cold against one code state: 241/290 recorded -> 247/290 measured,
+  # no row below its recorded passes, and one CSV partial shown to be a
+  # long-standing refusal misclassified as a partial.
+  - docs/fusion_applications/investigations/WINDOW18_BASELINE_REGRESSION_SWEEP.md
+  - docs/fusion_applications/investigations/WINDOW19_AR_ADJUSTMENTS_COVERAGE.md
+  # Window 22 (2026-12-07). HCM Absence module: the pod accepts no q= filter on
+  # /absences, so the module's whole design is a client-side scan.
+  - docs/fusion_applications/investigations/WINDOW21_ABSENCE_INVESTIGATION.md
+  # Window 23 (2026-12-07). HCM Time and Labor module: both collections are
+  # server-queryable (opposite of /absences), pages cap at 500, orderBy is
+  # lowercase-only, and approval outcome is a sparse child with no APPROVED.
+  - docs/fusion_applications/investigations/WINDOW22_TIMELABOR_INVESTIGATION.md
+  - docs/fusion_applications/investigations/WINDOW23_GENERALLEDGER_INVESTIGATION.md
+  - docs/fusion_applications/investigations/WINDOW24_CASHMANAGEMENT_INVESTIGATION.md
+  # Window 25 (2026-12-08). Recruiting completion: the requisition and offer
+  # roots, and the submission prompts measured on the applications tool. The
+  # offer row carries no salary/currency/accepted-state — all three are joins
+  # or distributions, and every answer says so.
+  - docs/fusion_applications/investigations/WINDOW25_RECRUITING_COMPLETION_INVESTIGATION.md
+  - docs/fusion_applications/investigations/WINDOW27_ENTITY_SEEDING_INVESTIGATION.md
+  # Window 38 (2026-12-14). Eight definition/reference shelves (Payroll,
+  # Absence, Cash Management) and the seven blockers closed on /describe.
+  - docs/fusion_applications/investigations/WINDOW38_DEFINITION_SHELVES_INVESTIGATION.md
+  - docs/fusion_applications/fixes/FIX_PLAN_WINDOW38_QUEUE.md
+  # Window 39 (2026-12-14). Ten Inventory + Order Management shelves and the
+  # two new modules (inventory, ordermanagement).
+  - docs/fusion_applications/investigations/WINDOW39_INVENTORY_ORDERMANAGEMENT_INVESTIGATION.md
+  # Window 40 (2026-12-14). Ten Inventory completion + Enterprise Structure
+  # shelves and the new module enterprisestructure.
+  - docs/fusion_applications/investigations/WINDOW40_INVENTORY_ENTERPRISESTRUCTURE_INVESTIGATION.md
+  # Window 41 (2026-12-14). Nine shelves across Projects, Trading Community,
+  # Time & Labor and Inventory; modules projects + tradingcommunity.
+  - docs/fusion_applications/investigations/WINDOW41_PROJECTS_TRADINGCOMMUNITY_INVESTIGATION.md
+  # Window 19 POC (2026-12-25): the Financials bug ledger and the repeat-fix POC.
+  - docs/fusion_applications/procedure/FINANCIALS_BUG_LEDGER.md
+  - docs/fusion_applications/procedure/REPEAT_FIX_POC.md
+  # Window 20 (2026-12-06) Global HR module + its 14 defects. Registration was
+  # missed when #312/#313 merged, so this guard was RED on master; added here.
+  - docs/fusion_applications/investigations/WINDOW20_GLOBALHR_INVESTIGATION.md
+  - docs/plan/sme_prompts_status/COMPARISON.md
+  - docs/plan/WORKING_STYLE.md
+  - docs/plan/pr_reviews/PR-259-intent-cache.md
+  - docs/fusion_applications/procedure/ADDING_A_FUSION_APPLICATION.md
+  - docs/fusion_applications/reference/PENDING_KG_SCHEMA_CORPUS.md
+  - docs/design/ARCHITECTURE.md
+
+  # ── Fusion entity-generation dossier (Window 28 investigation) ──
+  # The table → entity → endpoint mapping deliverable: the SME inputs,
+  # the final entity list, the 345-row master map, the REST-catalogue
+  # discovery method, and the answers proven against the live pod.
+  # Consulted a row at a time, not read through. The two blocker PDFs
+  # are excluded by the '*.pdf' pattern above.
+  fusion_entity_generation:
+  - docs/Fusion_Entity_Generatiion/01_Spire-Tracking.xlsx
+  - docs/Fusion_Entity_Generatiion/02_Tracking_sheet_notes.md
+  - docs/Fusion_Entity_Generatiion/03_ENTITY_UNIVERSE_Updated_With_Missing_Tables.csv
+  - docs/Fusion_Entity_Generatiion/04_ENTITY_MASTER.xlsx
+  - docs/Fusion_Entity_Generatiion/05_ENTITY_MASTER_REJECTED.csv
+  - docs/Fusion_Entity_Generatiion/06_ENTITY_MASTER_SME_EXCLUSIONS.md
+  - docs/Fusion_Entity_Generatiion/07_ENTITY_MASTER_By_Venu.xlsx
+  - docs/Fusion_Entity_Generatiion/08_FINAL_ENTITY_LIST.md
+  - docs/Fusion_Entity_Generatiion/09_BLOCKERS_FOR_SME.md
+  - docs/Fusion_Entity_Generatiion/10_BLOCKERS_ONE_PAGE.md
+  - docs/Fusion_Entity_Generatiion/11_REST_CATALOGUE_DISCOVERY.md
+  - docs/Fusion_Entity_Generatiion/12_TABLE_ENTITY_ENDPOINT_MAP.csv
+  - docs/Fusion_Entity_Generatiion/13_MAPPING_STAGE_AND_SME_ASK.md
+  - docs/Fusion_Entity_Generatiion/14_ANSWERS_FROM_LIVE_RUN.md
+  - docs/Fusion_Entity_Generatiion/15_MODULE_TAXONOMY.md
+  - docs/Fusion_Entity_Generatiion/16_ENTITY_ATTRIBUTES.md
+  - docs/Fusion_Entity_Generatiion/17_ENTITY_ATTRIBUTES.csv
+  - docs/Fusion_Entity_Generatiion/18_ENDPOINT_UNVERIFIED_SWEEP.md
+  - docs/Fusion_Entity_Generatiion/19_CORRECTIONS_AND_ERRATA.md
+  - docs/Fusion_Entity_Generatiion/20_INVESTIGATION_LEDGER.md
+  - docs/Fusion_Entity_Generatiion/21_ASKS_FOR_VENU.md
+  - docs/Fusion_Entity_Generatiion/notes.txt
+
+  # ── reference material — consulted, not read through ──
+  # Loaded when a specific phase design, endpoint quirk, or fix
+  # procedure is being looked up. Grep, do not read whole.
+  reference:
+  - docs/reference/spire_fusion_endpoints_reference.md
+  - docs/reference/data/oracle_fusion_schema_updated_tables.xlsx
+  - docs/fusion_applications/reference/KG_ROLE_MAPS.md
+  - docs/fusion_applications/reference/KG_FIELD_TRANSLATION.md
+  - docs/fusion_applications/reference/SCHEMA_DISCOVERY_METHOD.md
+  - docs/fusion_applications/reference/financials_application.md
+
+  # ── the historical record ──
+  # Past sessions, findings, fixes, evidence, log-analysis runs.
+  # Never loaded as a first bundle; requested only when a specific
+  # record is being consulted. Rule for the split: does a resuming
+  # window need this to know where it is and what to do next? Yes
+  # -> plan. No -> history.
+  history:
+  - docs/plan/DEMO_SME_2026-11-20.md
+  - docs/plan/HANDOVER_KG_SCHEMA.md
+  - docs/plan/HANDOVER_KG_SCHEMA_PHASE2.md
+  - docs/plan/SESSION_STATUS_2026-11-19.md
+  - docs/plan/sme_prompts_status/run01_2026-11-21_results.md
+  - docs/plan/sme_prompts_status/run02_2026-11-28_results.md
+  - docs/spire-prism/Unified-Data-Strategy.md
+  - docs/spire-prism/fusion-data-explorer-2026-10-28.md
+  - docs/spire-prism/platform_comparison.md
+  - docs/spire-prism/prism-website-2026-10-28.md
+  prompts:
+  # Module folders — smoke / verify / exhaust per capability.
+  # Application prompt sets (Window 03 Assets, Window 04 Cash Management):
+  # prompts/<application>/<application>_{smoke,verify,exhaust}.txt.
+  - prompts/financials/financials_smoke.txt
+  - prompts/financials/financials_verify.txt
+  - prompts/financials/financials_exhaust.txt
+  # Window 19 POC (2026-12-25): the paging-ceiling prompt set (new prompts of
+  # the F-133 / F-165 family, plus the existing tier prompts, with SQL truth).
+  - prompts/financials/13_paging_ceiling_poc.txt
+  # Step 27 Phase 4 module corpora — one folder per module.
+  - prompts/financials/assets/financials_assets_matrix.txt
+  - prompts/financials/assets/financials_assets_depth.txt
+  - prompts/financials/assets/financials_assets_parse_map.json
+  - prompts/financials/cashmanagement/financials_cashmanagement_matrix.txt
+  - prompts/financials/cashmanagement/financials_cashmanagement_depth.txt
+  - prompts/financials/cashmanagement/financials_cashmanagement_parse_map.json
+  - prompts/archive/supplier/supplier_smoke.txt
+  - prompts/archive/supplier/supplier_verify.txt
+  - prompts/archive/supplier/supplier_exhaust.txt
+  - prompts/archive/payables/payables_smoke.txt
+  - prompts/archive/payables/payables_verify.txt
+  - prompts/archive/payables/payables_exhaust.txt
+  - prompts/archive/procurement/procurement_smoke.txt
+  - prompts/archive/procurement/procurement_verify.txt
+  - prompts/archive/procurement/procurement_exhaust.txt
+  - prompts/archive/receivables/receivables_smoke.txt
+  - prompts/archive/receivables/receivables_verify.txt
+  - prompts/archive/receivables/receivables_exhaust.txt
+  # Combination folders — cross-module capabilities.
+  - prompts/archive/payables_supplier/payables_supplier_smoke.txt
+  - prompts/archive/payables_supplier/payables_supplier_verify.txt
+  - prompts/archive/payables_supplier/payables_supplier_exhaust.txt
+  - prompts/archive/payables_procurement/payables_procurement_smoke.txt
+  - prompts/archive/payables_procurement/payables_procurement_verify.txt
+  - prompts/archive/payables_procurement/payables_procurement_exhaust.txt
+  - prompts/archive/procurement_supplier/procurement_supplier_smoke.txt
+  - prompts/archive/procurement_supplier/procurement_supplier_verify.txt
+  - prompts/archive/procurement_supplier/procurement_supplier_exhaust.txt
+  # Cross-cutting features — flat tier-prefixed files at the prompts/ root.
+  - prompts/archive/dipstick/dipstick_smoke.txt
+  - prompts/archive/dipstick/dipstick_verify.txt
+  - prompts/archive/dipstick/dipstick_exhaust.txt
+  - prompts/archive/lifecycle/lifecycle_smoke.txt
+  - prompts/archive/lifecycle/lifecycle_verify.txt
+  - prompts/archive/lifecycle/lifecycle_exhaust.txt
+  - prompts/archive/columns/columns_smoke.txt
+  - prompts/archive/columns/columns_verify.txt
+  - prompts/archive/columns/columns_exhaust.txt
+  - prompts/archive/refusals/refusals_smoke.txt
+  - prompts/archive/refusals/refusals_verify.txt
+  - prompts/archive/refusals/refusals_exhaust.txt
+  # SME Financials set, received 2026-11-30. Stored verbatim, not yet scored;
+  # see prompts/sme/README.md. bip_13 is a report-generation
+  # request set, not a query set, and is excluded from the entity table.
+  - prompts/archive/sme/README.md
+  - prompts/archive/sme/financials_payables_20.txt
+  - prompts/archive/sme/financials_receivables_20.txt
+  - prompts/archive/sme/financials_general_ledger_20.txt
+  - prompts/archive/sme/financials_reports_12.txt
+  - prompts/archive/sme/financials_bip_reports_13.txt
+  - prompts/archive/child_as_root/child_as_root_smoke.txt
+  - prompts/archive/child_as_root/child_as_root_verify.txt
+  - prompts/archive/child_as_root/child_as_root_exhaust.txt
+  - prompts/archive/truncation/truncation_smoke.txt
+  - prompts/archive/truncation/truncation_verify.txt
+  - prompts/archive/truncation/truncation_exhaust.txt
+  - prompts/archive/date_filters/date_filters_smoke.txt
+  - prompts/archive/date_filters/date_filters_verify.txt
+  - prompts/archive/date_filters/date_filters_exhaust.txt
+  - prompts/archive/fields_and_include/fields_and_include_smoke.txt
+  - prompts/archive/fields_and_include/fields_and_include_verify.txt
+  - prompts/archive/fields_and_include/fields_and_include_exhaust.txt
+  - prompts/archive/modes/modes_smoke.txt
+  - prompts/archive/modes/modes_verify.txt
+  - prompts/archive/modes/modes_exhaust.txt
+  # Layout doc and the refusal-examples contract file.
+  - prompts/archive/README.md
+  - prompts/archive/refusals/refusals_refusal_examples.txt
+  # External corpus — verbatim, no tier.
+  - prompts/archive/sme/negative_qei_34.txt
+  # Per-entity prompt sets — ONE FILE PER ENTITY, 10 prompts each, 74 entities,
+  # 740 prompts. The file name carries the S.No. so it maps to the entity table
+  # without a lookup, and the count in the name is per entity, not per file.
+  # These are the NIGHTLY regression net: they exercise each endpoint on its
+  # own, so an unbuilt entity cannot hide behind a passing module set.
+  # See prompts/sme/README.md and COVERAGE_PLAN.md §9.
+  - prompts/archive/sme/entity_01_PurchaseOrder_10.txt
+  - prompts/archive/sme/entity_02_PurchaseOrderLine_10.txt
+  - prompts/archive/sme/entity_03_POSchedule_10.txt
+  - prompts/archive/sme/entity_04_PODistribution_10.txt
+  - prompts/archive/sme/entity_05_Supplier_10.txt
+  - prompts/archive/sme/entity_06_Site_10.txt
+  - prompts/archive/sme/entity_07_Contact_10.txt
+  - prompts/archive/sme/entity_08_Address_10.txt
+  - prompts/archive/sme/entity_09_Classification_10.txt
+  - prompts/archive/sme/entity_10_SupplierBankAccount_10.txt
+  - prompts/archive/sme/entity_11_TaxRegistration_10.txt
+  - prompts/archive/sme/entity_12_Invoice_10.txt
+  - prompts/archive/sme/entity_13_InvoiceLine_10.txt
+  - prompts/archive/sme/entity_14_APInvoiceDistribution_10.txt
+  - prompts/archive/sme/entity_15_APPaymentSchedule_10.txt
+  - prompts/archive/sme/entity_16_APInvoicePayment_10.txt
+  - prompts/archive/sme/entity_17_InvoiceHold_10.txt
+  - prompts/archive/sme/entity_18_APTaxLine_10.txt
+  - prompts/archive/sme/entity_19_ReceivablesInvoice_10.txt
+  - prompts/archive/sme/entity_20_ReceivablesInvoiceLine_10.txt
+  - prompts/archive/sme/entity_21_ARAccountingDistribution_10.txt
+  - prompts/archive/sme/entity_22_AR_PAYMENT_SCHEDULES_10.txt
+  - prompts/archive/sme/entity_23_StandardReceipt_10.txt
+  - prompts/archive/sme/entity_24_AccountReceiptApplication_10.txt
+  - prompts/archive/sme/entity_25_CreditMemo_10.txt
+  - prompts/archive/sme/entity_26_ARAdjustment_10.txt
+  - prompts/archive/sme/entity_27_GLLedger_10.txt
+  - prompts/archive/sme/entity_28_GLChartOfAccounts_10.txt
+  - prompts/archive/sme/entity_29_GLCodeCombination_10.txt
+  - prompts/archive/sme/entity_30_GLJournalBatch_10.txt
+  - prompts/archive/sme/entity_31_GLJournalHeader_10.txt
+  - prompts/archive/sme/entity_32_GLJournalLine_10.txt
+  - prompts/archive/sme/entity_33_GLBalance_10.txt
+  - prompts/archive/sme/entity_34_GLPeriod_10.txt
+  - prompts/archive/sme/entity_35_CEBank_10.txt
+  - prompts/archive/sme/entity_36_CEBankBranch_10.txt
+  - prompts/archive/sme/entity_37_CEBankAccount_10.txt
+  - prompts/archive/sme/entity_38_CEStatementHeader_10.txt
+  - prompts/archive/sme/entity_39_CEStatementLine_10.txt
+  - prompts/archive/sme/entity_40_CEReconciliation_10.txt
+  - prompts/archive/sme/entity_41_CECashflow_10.txt
+  - prompts/archive/sme/entity_42_Buyer_10.txt
+  - prompts/archive/sme/entity_43_PER_PERSON_NAMES_F_10.txt
+  - prompts/archive/sme/entity_44_PER_ALL_ASSIGNMENTS_M_10.txt
+  - prompts/archive/sme/entity_45_PER_PERIODS_OF_SERVICE_10.txt
+  - prompts/archive/sme/entity_46_PER_JOBS_F_10.txt
+  - prompts/archive/sme/entity_47_HR_ALL_POSITIONS_F_10.txt
+  - prompts/archive/sme/entity_48_HR_ALL_ORGANIZATION_UNITS_F_10.txt
+  - prompts/archive/sme/entity_49_PAY_ALL_PAYROLLS_F_10.txt
+  - prompts/archive/sme/entity_50_PAY_ELEMENT_TYPES_F_10.txt
+  - prompts/archive/sme/entity_51_PAY_ELEMENT_ENTRIES_F_10.txt
+  - prompts/archive/sme/entity_52_PAY_PAYROLL_ACTIONS_10.txt
+  - prompts/archive/sme/entity_53_PAY_RUN_RESULTS_10.txt
+  - prompts/archive/sme/entity_54_ANC_ABSENCE_TYPES_F_10.txt
+  - prompts/archive/sme/entity_55_ANC_ABSENCE_PLANS_F_10.txt
+  - prompts/archive/sme/entity_56_ANC_PER_ABS_ENTRIES_10.txt
+  - prompts/archive/sme/entity_57_ANC_PER_ACCRUAL_ENTRIES_10.txt
+  - prompts/archive/sme/entity_58_BEN_PGM_F_10.txt
+  - prompts/archive/sme/entity_59_BEN_PL_F_10.txt
+  - prompts/archive/sme/entity_60_BEN_LER_F_10.txt
+  - prompts/archive/sme/entity_61_BEN_PRTT_ENRT_RSLT_F_10.txt
+  - prompts/archive/sme/entity_62_HWM_TM_REC_10.txt
+  - prompts/archive/sme/entity_63_HWM_TM_REC_GRP_10.txt
+  - prompts/archive/sme/entity_64_IRC_REQUISITIONS_B_10.txt
+  - prompts/archive/sme/entity_65_IRC_CANDIDATES_10.txt
+  - prompts/archive/sme/entity_66_IRC_SUBMISSIONS_10.txt
+  - prompts/archive/sme/entity_67_IRC_OFFERS_10.txt
+  - prompts/archive/sme/entity_68_ReceivablesTaxLine_10.txt
+  - prompts/archive/sme/entity_69_ReceivablesInvoiceTransactionDFF_10.txt
+  - prompts/archive/sme/entity_70_AccountReceipt_10.txt
+  - prompts/archive/sme/entity_71_AccountCreditMemo_10.txt
+  - prompts/archive/sme/entity_72_CustomerTransaction_10.txt
+  - prompts/archive/sme/entity_73_CustomerAccount_10.txt
+  - prompts/archive/sme/entity_74_GLSuspenseAccount_10.txt
+  # SME acceptance sets — four per-module runnable files (AP-7, 2026-11-28).
+  # Together these carry the 40 prompts that were previously in the single
+  # reference_litmus_40.txt, in the same order and wording.
+  - prompts/archive/sme/acceptance_procurement_10.txt
+  - prompts/archive/sme/acceptance_payables_10.txt
+  - prompts/archive/sme/acceptance_receivables_10.txt
+  - prompts/archive/sme/acceptance_supplier_10.txt
+  # The working papers behind the acceptance sets. These used to sit in a
+  # gitignored temp/ folder, so they were never tracked and links to them were
+  # dead; they are tracked source now.
+  - prompts/archive/sme/reference_original_40.txt
+  - prompts/archive/sme/reference_litmus_40.txt
+  - prompts/archive/sme/reference_expected_answers.md
+  - prompts/archive/sme/reference_prompt_sheet_2026-11-21.md
+  # Prompt-set inventory; cited by prompts/README.md.
+  - prompts/archive/PROMPT_COUNTS.md
+  - prompts/archive/rerun/rerun_01_failed.txt
+  - prompts/archive/sample_prompts.txt
+  - prompts/archive/release_gate/release_gate_baseline.md
+  - prompts/archive/release_gate/release_gate_litmus.txt
+  # Scorer corpus — different format, different runner.
+  - prompts/archive/scorer/scorer_parser_stress.txt
+  - prompts/archive/scorer/scorer_tool_selection.txt
+  # Pending disposition.
+  - prompts/archive/retest/retest_prompts.txt
+  # Tooling that reads the sets.
+  - scripts/run_prompt_set.py
+  - src/spire/rendering/formatters.py
+  
+  smoke:
+  - prompts/archive/modes/modes_smoke.txt
+  - prompts/archive/child_as_root/child_as_root_smoke.txt
+  - prompts/archive/payables_procurement/payables_procurement_smoke.txt
+  - prompts/archive/fields_and_include/fields_and_include_smoke.txt
+  - prompts/archive/columns/columns_smoke.txt
+  - prompts/archive/date_filters/date_filters_smoke.txt
+  - prompts/archive/refusals/refusals_smoke.txt
+  - prompts/archive/dipstick/dipstick_smoke.txt
+  - prompts/archive/receivables/receivables_smoke.txt
+  - prompts/archive/payables/payables_smoke.txt
+  - prompts/archive/lifecycle/lifecycle_smoke.txt
+  - prompts/archive/procurement_supplier/procurement_supplier_smoke.txt
+  - prompts/archive/supplier/supplier_smoke.txt
+  - prompts/archive/truncation/truncation_smoke.txt
+  - prompts/archive/payables_supplier/payables_supplier_smoke.txt
+  - prompts/archive/procurement/procurement_smoke.txt
+
+  # ── generated .json corpora (promptkit routing baselines) + mini ──
+  corpora: []
+  # The 13 .json files below were deleted on 2026-09-24 (PR #167).
+  # Their recorded module/tool metadata was stale by construction after
+  # the _TIER1 change; a --validate run against it would false-positive
+  # on every aggregation prompt. Left commented until
+  # scripts/promptkit.py --generate produces a fresh set (separate task).
+  # - prompts/00_dipstick.json
+  # - prompts/01_supplier.json
+  # - prompts/02_purchase_order.json
+  # - prompts/03_ar.json
+  # - prompts/04_columns.json
+  # - prompts/05_refusals.json
+  # - prompts/06_slow.json
+  # - prompts/07_alacarte.json
+  # - prompts/08_lifecycle.json
+  # - prompts/11_column_vocabulary.json
+  # - prompts/12_po_supplier_include.json
+  # - prompts/qa_testcases.json
+  # - prompts/mini.txt  # moved to prompts/archive/ (audit C-15: orphan, no runner)
+  # - prompts/mini.json
+
+  scripts:
+  - scripts/draw_graph.py
+  - scripts/inspect_trace.py
+  # Window 28 (2026-12-08). The generator behind the table->entity->endpoint
+  # map. Lives in scripts/, not temp/, because temp/ is gitignored and the
+  # CSV would otherwise have no reproducible source.
+  - scripts/fusion_entity_map/build_entity_map.py
+  - scripts/fusion_entity_map/fetch_attributes.py
+  - scripts/fusion_entity_map/fetch_grandchild_rows.py
+  - scripts/fusion_entity_map/build_attributes_doc.py
+  - scripts/fusion_entity_map/sweep_unverified.py
+  - scripts/fusion_entity_map/build_sweep_doc.py
+  - scripts/print_kg.py
+  - scripts/rebuild_kg.py
+  - scripts/rebuild_kg.sh
+  - scripts/run_graph.py
+  - scripts/run_prompt_set.py
+  # Window 04 (2026-12-18). The oedmf chapter scraper the procedure's Step 6
+  # relies on, and the CashPool KG generator (the module dictionary and route
+  # generators live in scripts/sql/).
+  - scripts/scrape_oedmf_chapter.py
+  - scripts/sql/gen_w04_kg.py
+  # Window 04 follow-up (2026-12-19). The per-module Step 27 corpus generator
+  # (matrix + depth + parse map; `--module assets` delegates to the bespoke
+  # Assets generator, `--module cashmanagement` is KG-driven).
+  - scripts/gen_module_corpus.py
+  # Window 04 follow-up (2026-12-20). Appendix G step-output checker: verifies
+  # the machine-checkable step outputs for one module.
+  - scripts/check_step_outputs.py
+  - scripts/flag_matrix.sh
+  - scripts/test_kg_connection.py
+  - scripts/verify_invoices.py
+  - scripts/verify_business_relationship.py
+  - scripts/verify_nested_addresses.py
+  - scripts/score_parser_prompts.py
+  - test_tools/try_po_lifecycle.py
+  - test_tools/verify_rank_invoices.py
+  - scripts/run_overnight.py
+  - scripts/build_parser_context.py
+  # promptkit — the current test tooling (supersedes run_overnight/overnight_sets)
+  - scripts/promptkit.py
+  - scripts/manifests/promptkit_sets.yaml
+  - scripts/manifests/release_gate.yaml
+  - scripts/manifests/smoke_sets.yaml
+  - scripts/manifests/verify_sets.yaml
+  - scripts/manifests/exhaust_sets.yaml
+  # log-analysis helpers (reads promptkit rounds; referenced by _plan.md Part E)
+  - scripts/log_analysis.py
+  # generates the classifier menu from the KG
+  - scripts/build_classifier_context.py
+  # adds an entity->module mapping row to the KG
+  - scripts/add_entity_module.py
+  # S1 remediation (BUG-1..4) verify/apply + isolation harnesses
+  - scripts/verify_bug1.py
+  - scripts/verify_bug1_step2.py
+  - scripts/verify_bug2.py
+  - scripts/verify_bug3.py
+  - scripts/verify_bug4.py
+  - scripts/apply_bug1_step2_context_assembly.py
+  - scripts/t_s1_isolate.py
+  - scripts/t_s1_repro.py
+  # cache probes + BUG-1 step3 verify
+  - scripts/probe_cache.py
+  - scripts/probe_cache_v2.py
+  - scripts/verify_bug1_step3.py
+  # KG/SQL validators + the BI Publisher SQL runner (F-077 work)
+  - scripts/validate_kg_schema.py
+  - scripts/validate_sql_coverage.py
+  - scripts/bip/README.md
+  - scripts/bip/SQL_Runner_Report.xdm
+  - scripts/bip/SQL_Runner_Report.xdo
+  - scripts/t_s1_f081_emit.py
+  - scripts/t_s1_f081_run_sql.sh
+
+  graph_kg:
+  - scripts/sql/kg_schema.sql
+  - scripts/sql/intent_cache.sql
+  - scripts/init_intent_cache.py
+  - src/spire/kg/kg_sql_loader.py
+  - src/spire/executor/executor.py
+  - src/spire/fusion/client.py
+  - src/spire/graph/pipeline.py
+  - src/spire/kg/loader.py
+  - src/spire/kg/sql_overlay.py
+  - src/spire/agent/lg_utility.py
+  - src/spire/agent/prompts.py
+  - src/spire/agent/runner.py
+  - src/spire/agent/tracing.py
+  - tests/test_kg_metadata.py
+  - scripts/print_kg.py
+  - scripts/rebuild_kg.py
+  - scripts/rebuild_kg.sh
+
+  mcp_server_tools:
+  - src/spire/mcp_server/server.py
+  - src/spire/mcp_server/tools/addresses.py
+  - src/spire/mcp_server/tools/aggregate_invoices.py
+  - src/spire/mcp_server/tools/aggregate_outstanding_invoices.py
+  # Batch C (2026-12-04): the AR aggregations and the date-bounded scan they
+  # share. The scan is the answer to "a year is more than 500 rows" — it stops
+  # at the window's lower bound rather than at a page count.
+  - src/spire/mcp_server/tools/receivables_scan.py
+  - src/spire/mcp_server/tools/aggregate_ar_by_source_and_type.py
+  - src/spire/mcp_server/tools/aggregate_ar_open_by_customer.py
+  - src/spire/mcp_server/tools/aggregate_ar_tax_by_regime.py
+  # Batch D (2026-12-04): cash collections plus the two credit-memo
+  # aggregations, each over its own date-bounded scan.
+  - src/spire/mcp_server/tools/receipt_scan.py
+  - src/spire/mcp_server/tools/aggregate_ar_collections_by_customer.py
+  - src/spire/mcp_server/tools/credit_memo_scan.py
+  - src/spire/mcp_server/tools/aggregate_credit_memos_by_reason.py
+  - src/spire/mcp_server/tools/aggregate_credit_memos_by_customer.py
+  - src/spire/mcp_server/tools/invoice_holds.py
+  - src/spire/mcp_server/tools/duplicate_invoices.py
+  - src/spire/mcp_server/tools/buyer.py
+  # Window 20 (2026-12-06). HCM Global HR: names, jobs, positions,
+  # organisation units and assignments in one module.
+  - src/spire/mcp_server/tools/hcm_globalhr.py
+  - src/spire/mcp_server/tools/absence.py
+  - src/spire/mcp_server/tools/timelabor.py
+  # Window 24 (2026-12-08). General Ledger: batches, entries beneath them and
+  # the lines beneath those.
+  - src/spire/mcp_server/tools/generalledger.py
+  # Window 24 (2026-12-08). Cash Management: our own bank accounts.
+  - src/spire/mcp_server/tools/cashmanagement.py
+  - src/spire/mcp_server/tools/gl_reference.py
+  # Window 24 (2026-12-08). Payroll: pay element entries.
+  - src/spire/mcp_server/tools/payroll.py
+  # Window 24 (2026-12-08). Recruiting: candidates and the pipeline.
+  - src/spire/mcp_server/tools/recruiting.py
+  # Window 28 (2026-12-08). Procurement: the requisition and transfer-order
+  # roots that complete the SME table->entity->endpoint proof pair.
+  - src/spire/mcp_server/tools/requisitions.py
+  - src/spire/mcp_server/tools/transfer_orders.py
+  - src/spire/mcp_server/tools/invoices.py
+  - src/spire/mcp_server/tools/purchase_orders.py
+  - src/spire/mcp_server/tools/suppliers.py
+  - src/spire/mcp_server/tools/suppliers_by_country.py
+  - src/spire/mcp_server/tools/supplier_sites.py
+  - src/spire/mcp_server/tools/supplier_classifications.py
+  # Window 29 (2026-12-10). A supplier's bank accounts (row 149) — the flat
+  # externalBankAccounts resource, joined to the supplier on VendorId.
+  - src/spire/mcp_server/tools/supplier_bank_accounts.py
+  - src/spire/mcp_server/tools/tool_result.py
+  # D-13: the shared child-row ordering helper every child tool calls.
+  - src/spire/mcp_server/tools/sorting.py
+  - src/spire/mcp_server/tools/compare_orders_to_invoices.py
+  - src/spire/mcp_server/tools/aggregate_purchase_orders.py
+  - src/spire/mcp_server/tools/purchase_order_by_id.py
+  - src/spire/mcp_server/tools/purchase_order_distributions.py
+  - src/spire/mcp_server/tools/purchase_order_lines.py
+  # F-077: AP invoice-lines child fetcher.
+  - src/spire/mcp_server/tools/invoice_lines.py
+  - src/spire/mcp_server/tools/purchase_order_schedules.py
+  - src/spire/mcp_server/tools/po_lifecycle.py
+  - src/spire/mcp_server/tools/supplier_contacts.py
+  - src/spire/mcp_server/tools/supplier_tax_registrations.py
+  - src/spire/mcp_server/tools/receivables_invoice_by_id.py
+  - src/spire/mcp_server/tools/receivables_invoice_lines.py
+  - src/spire/mcp_server/tools/receivables_invoice_tax_lines.py
+  - src/spire/mcp_server/tools/receivables_invoice_transaction_dff.py
+  # Batch E (2026-12-04). The bounded flexfield scan across invoices.
+  - src/spire/mcp_server/tools/invoice_dff_scan.py
+  - src/spire/mcp_server/tools/receivables_credit_memos.py
+  - src/spire/mcp_server/tools/customer_account_by_name.py
+  - src/spire/mcp_server/tools/customer_transactions.py
+  - src/spire/mcp_server/tools/account_credit_memos.py
+  - src/spire/mcp_server/tools/account_receipts.py
+  - src/spire/mcp_server/tools/account_receipt_applications.py
+  - src/spire/mcp_server/tools/standard_receipts.py
+  - src/spire/mcp_server/tools/ar_adjustments.py
+  - src/spire/mcp_server/tools/search_customer_accounts.py
+  - src/spire/mcp_server/tools/search_receivables_invoices.py
+  - src/spire/mcp_server/tools/aggregate_standard_receipts_by_method.py
+  - src/spire/mcp_server/tools/rank_customer_accounts_by_exposure.py
+  - src/spire/mcp_server/tools/rank_invoices_by_amount.py
+  # Shared paged-fetch helper, 2026-08-04. Four tools' private paging
+  # loops collapsed into this; any task touching a fetch needs it.
+  - src/spire/mcp_server/tools/pagination.py
+
+  parser_planner:
+  - src/spire/nl_parser/capability.py
+  - src/spire/nl_parser/draft.py
+  - src/spire/nl_parser/parser.py
+  - src/spire/nl_parser/result.py
+  - src/spire/nl_parser/intent_validation.py
+  - src/spire/nl_parser/vocabulary.py
+  # the module-scoping router + context assembler (central; the multi-module work)
+  - src/spire/nl_parser/router.py
+  - src/spire/nl_parser/context_assembly.py
+  - src/spire/oracle/client.py
+  - src/spire/planner/planner.py
+  - src/spire/planner/registries.py
+  - src/spire/planner/kg_db.py
+  - src/spire/planner/models.py
+  - src/spire/planner/lookup.py
+  - src/spire/planner/date_utils.py
+  - src/spire/planner/plan_builders.py
+  # parser prompt-cache (Gemini context caching + fallback)
+  - src/spire/nl_parser/cached_llm.py
+  - src/spire/nl_parser/prompt_cache.py
+  # local parser-Intent cache (validated Intent reuse; off by default)
+  - src/spire/nl_parser/intent_cache.py
+
+  # ── parser context blocks (.sysprompt grounding + manifest + classifier menu) ──
+  parser_context:
+  - src/spire/nl_parser/context/order.manifest
+  - src/spire/nl_parser/context/routing/classifier_menu.sysprompt
+  # Window 20 (2026-12-06). HCM Global HR parser block.
+  - src/spire/nl_parser/context/globalhr/b_workers.sysprompt
+  - src/spire/nl_parser/context/absence/b_absence.sysprompt
+  - src/spire/nl_parser/context/timelabor/b_timelabor.sysprompt
+  # Window 24 (2026-12-08). General Ledger parser block.
+  - src/spire/nl_parser/context/generalledger/b_generalledger.sysprompt
+  - src/spire/nl_parser/context/cashmanagement/b_cashmanagement.sysprompt
+  - src/spire/nl_parser/context/payroll/b_payroll.sysprompt
+  - src/spire/nl_parser/context/recruiting/b_recruiting.sysprompt
+  - src/spire/nl_parser/context/core/role_contract.sysprompt
+  - src/spire/nl_parser/context/core/completeness_tail.sysprompt
+  - src/spire/nl_parser/context/core/signoff.sysprompt
+  - src/spire/nl_parser/context/refusals/out_of_scope.sysprompt
+  - src/spire/nl_parser/context/columns/b_column_fields.sysprompt
+  - src/spire/nl_parser/context/columns/b_who_columns.sysprompt
+  - src/spire/nl_parser/context/modes/m_account_balance.sysprompt
+  - src/spire/nl_parser/context/modes/m_aggregation.sysprompt
+  - src/spire/nl_parser/context/modes/m_comparison.sysprompt
+  - src/spire/nl_parser/context/modes/m_count.sysprompt
+  - src/spire/nl_parser/context/modes/m_open_invoices.sysprompt
+  - src/spire/nl_parser/context/modes/m_topn_open_invoices.sysprompt
+  - src/spire/nl_parser/context/payables/b_invoice_amount.sysprompt
+  - src/spire/nl_parser/context/payables/b_invoice_status.sysprompt
+  - src/spire/nl_parser/context/payables/b_invoice_date.sysprompt
+  - src/spire/nl_parser/context/payables/b_invoices_for_po.sysprompt
+  - src/spire/nl_parser/context/payables/b_invoice_lines.sysprompt
+  - src/spire/nl_parser/context/payables/b_invoice_holds.sysprompt
+  - src/spire/nl_parser/context/payables/b_invoices_for_supplier.sysprompt
+  - src/spire/nl_parser/context/payables/b_no_recent_invoices.sysprompt
+  - src/spire/nl_parser/context/payables/b_open_po.sysprompt
+  - src/spire/nl_parser/context/procurement/b_buyer_include.sysprompt
+  - src/spire/nl_parser/context/procurement/b_po_by_id.sysprompt
+  - src/spire/nl_parser/context/procurement/b_po_created_date.sysprompt
+  - src/spire/nl_parser/context/procurement/b_po_distributions.sysprompt
+  - src/spire/nl_parser/context/procurement/b_po_lines.sysprompt
+  - src/spire/nl_parser/context/procurement/b_po_received.sysprompt
+  - src/spire/nl_parser/context/procurement/b_po_schedules.sysprompt
+  - src/spire/nl_parser/context/procurement/b_po_supplier_details.sysprompt
+  - src/spire/nl_parser/context/procurement/m_po_lifecycle.sysprompt
+  - src/spire/nl_parser/context/receivables/b_account_balance.sysprompt
+  - src/spire/nl_parser/context/receivables/b_account_receipts.sysprompt
+  - src/spire/nl_parser/context/receivables/b_ar_dff.sysprompt
+  - src/spire/nl_parser/context/receivables/b_ar_invoice_by_id.sysprompt
+  - src/spire/nl_parser/context/receivables/b_ar_invoices.sysprompt
+  - src/spire/nl_parser/context/receivables/b_ar_invoice_lines.sysprompt
+  - src/spire/nl_parser/context/receivables/b_ar_tax_lines.sysprompt
+  - src/spire/nl_parser/context/receivables/b_credit_memos.sysprompt
+  - src/spire/nl_parser/context/receivables/b_customer_accounts.sysprompt
+  - src/spire/nl_parser/context/receivables/b_customer_credit_memos.sysprompt
+  - src/spire/nl_parser/context/receivables/b_customer_invoices.sysprompt
+  - src/spire/nl_parser/context/receivables/b_receipt_applications.sysprompt
+  - src/spire/nl_parser/context/receivables/b_ar_adjustments.sysprompt
+  - src/spire/nl_parser/context/receivables/b_site_receipts.sysprompt
+  - src/spire/nl_parser/context/supplier/b_business_relationship.sysprompt
+  - src/spire/nl_parser/context/supplier/b_classification.sysprompt
+  - src/spire/nl_parser/context/supplier/b_contacts.sysprompt
+  - src/spire/nl_parser/context/supplier/b_country.sysprompt
+  - src/spire/nl_parser/context/supplier/b_created_date.sysprompt
+  - src/spire/nl_parser/context/supplier/b_invoice_over_amount.sysprompt
+  - src/spire/nl_parser/context/supplier/b_name_fragment.sysprompt
+  - src/spire/nl_parser/context/supplier/b_number.sysprompt
+  - src/spire/nl_parser/context/supplier/b_tax_registrations.sysprompt
+  # Window 29 (2026-12-10). Supplier bank accounts (row 149).
+  - src/spire/nl_parser/context/supplier/b_bank_accounts.sysprompt
+  - src/spire/nl_parser/context/supplier/b_addresses.sysprompt
+  - src/spire/nl_parser/context/supplier/b_site_in_bu.sysprompt
+  - src/spire/nl_parser/context/supplier/b_status.sysprompt
+  - src/spire/nl_parser/context/supplier/b_suppliers_addresses.sysprompt
+  # Window 03 Phase 7 (2026-12-18). Supplier payment terms (the site's
+  # PaymentTerms) and the DataFoxScore rating column — the two coverage gaps
+  # measured in the Assets depth run.
+  - src/spire/nl_parser/context/supplier/b_payment_terms.sysprompt
+
+  synthesizer:
+  - src/spire/synthesizer/synthesizer.py
+  - src/spire/synthesizer/constants.py
+  - src/spire/synthesizer/errors.py
+  - src/spire/synthesizer/models_common.py
+  - src/spire/synthesizer/p2p.py
+  - src/spire/synthesizer/ar.py
+  # Batch E (2026-12-04). The DFF-scan response model.
+  - src/spire/synthesizer/invoice_dff.py
+  # Window 20 (2026-12-06). The shared HCM Global HR response shape.
+  - src/spire/synthesizer/hcm.py
+  # Window 24 (2026-12-08). The shared General Ledger response shape.
+  - src/spire/synthesizer/generalledger.py
+  - src/spire/synthesizer/local_summary.py
+  - src/spire/synthesizer/ranking_summary.py
+  - src/spire/synthesizer/aggregation.py
+  - src/spire/synthesizer/prompts.py
+  - src/spire/synthesizer/response_validation.py
+  - src/spire/synthesizer/lifecycle.py
+  - src/spire/rendering/formatters.py
+  - src/spire/rendering/sql_emitter.py
+  - src/spire/graph/pipeline.py
+  - tests/test_synthesizer_aggregation.py
+  - tests/test_synthesizer_supplier_records.py
+  - tests/test_synthesizer_truncation_narration.py
+
+  tests:
+  - tests/spire_sme_validation_checklist.md
+  - tests/manual/ui/checklist.md
+  - tests/test_agent_runner.py
+  - tests/test_aggregate_invoices_tool.py
+  - tests/test_aggregation_routing.py
+  - tests/test_ar_account_builders.py
+  - tests/test_ar_invoice_builder.py
+  - tests/test_ar_local_builders.py
+  - tests/test_buyer_tool.py
+  - tests/test_compare_orders_to_invoices.py
+  - tests/test_config.py
+  - tests/test_customer_invoices_tool.py
+  - tests/test_diagnostics.py
+  - tests/test_display_summary_only.py
+  - tests/test_executor.py
+  - tests/test_fusion_client.py
+  - tests/test_graph_pipeline.py
+  - tests/test_inspect_trace.py
+  - tests/test_invoices_tool.py
+  - tests/test_kg_loader.py
+  - tests/test_kg_metadata.py
+  - tests/test_line_counts.py
+  # Window 04 (2026-12-18). Financials Cash Management module guard test.
+  - tests/test_cash_management_module.py
+  # Window 04 follow-up (2026-12-19). Step 27 Phase 4 vocabulary guards.
+  - tests/test_parser_cashmanagement_vocabulary.py
+  # Window 04 carried-defect fixes (2026-12-19): F-087 live-test opt-in rule,
+  # F-096 credit memo child fallback, F-097 count-noun row grain, F-098 GL
+  # balances scalar `periods`.
+  - tests/conftest.py
+  - tests/test_f087_live_tests_are_marked.py
+  - tests/test_f096_credit_memo_by_id_child_fallback.py
+  - tests/test_f097_count_noun_row_grain.py
+  - tests/test_f098_gl_balances_periods_shape.py
+  - tests/test_local_aggregation.py
+  - tests/test_nl_parser.py
+  - tests/test_nl_parser_capability.py
+  - tests/test_nl_parser_integration.py
+  - tests/test_oracle_client.py
+  # Regression tests added by F-076..F-084, the SQL-coverage guard, and
+  # the sample-and-disclose suites. These were tracked but unbundled.
+  - tests/test_f076_data_scope.py
+  - tests/test_f077_ap_invoice_lines.py
+  - tests/test_f086_child_count_reaches_prompt.py
+  - tests/test_ap1_invoice_field_vocabulary.py
+  - tests/test_ap2_outstanding_by_supplier.py
+  - tests/test_f088_single_answer_block.py
+  - tests/test_f089_measure_qualification.py
+  - tests/test_f090_empty_answer_label.py
+  - tests/test_r1a_invoice_derived_fields.py
+  - tests/test_r1b_invoice_line_rendering.py
+  - tests/test_p15_invoice_holds.py
+  - tests/test_p15_display.py
+  - tests/test_p19_duplicate_invoices.py
+  - tests/test_f079_identifier_space.py
+  - tests/test_f080b_supplier_status_carrier.py
+  - tests/test_f094_invoice_payment_fields.py
+  - tests/test_f081_field_projection.py
+  - tests/test_f083_invoice_supplier_join.py
+  - tests/test_f084_supplier_status_projection.py
+  - tests/test_proc_p3_po_lines.py
+  - tests/test_proc_p4_po_schedules.py
+  - tests/test_proc_p5_po_distributions.py
+  - tests/test_proc_p8_pending_approval.py
+  - tests/test_proc_p10_po_value_period.py
+  - tests/test_sample_and_disclose_invoice.py
+  - tests/test_sample_and_disclose_po.py
+  - tests/test_sample_and_disclose_supplier.py
+  - tests/test_sql_coverage.py
+  - tests/test_planner.py
+  - tests/test_po_lifecycle_tool.py
+  - tests/test_prompts.py
+  - tests/test_purchase_orders_tool.py
+  - tests/test_receivables_credit_memos_tool.py
+  - tests/test_suppliers_by_country_tool.py
+  - tests/test_suppliers_tool.py
+  - tests/test_synthesizer.py
+  - tests/test_synthesizer_aggregation.py
+  - tests/test_synthesizer_supplier_records.py
+  - tests/test_synthesizer_truncation_narration.py
+  - tests/test_tool_result.py
+  - tests/test_truncation_reporting.py
+  - tests/test_aggregate_purchase_orders_tool.py
+  - tests/test_purchase_order_detail_tool.py
+  - tests/test_purchase_order_distributions_tool.py
+  - tests/test_purchase_order_schedules_tool.py
+  - tests/test_supplier_contacts_tool.py
+  - tests/test_receivables_invoice_detail_tool.py
+  - tests/test_standard_receipts_tool.py
+  # Added 2026-08-04. Note test_standard_receipts_tool.py above covers
+  # the SEARCH tool; this one covers the AGGREGATE, which had no tests
+  # at all despite the longest wrong-number history in the project.
+  - tests/test_aggregate_standard_receipts_tool.py
+  # Paging tests, moved out of test_po_lifecycle_tool.py when the loop
+  # became shared — they were never about lifecycle reconciliation.
+  - tests/test_pagination.py
+  # router + context-assembly tests (the multi-module router work)
+  - tests/test_router.py
+  - tests/test_parser_context_assembly.py
+  # promptkit --validate decision-logic test (tool-gates-module-warns)
+  - tests/test_promptkit.py
+  # S1 remediation (BUG-1..4) tests
+  - tests/test_bug1_po_supplier_strip.py
+  - tests/test_bug1_step2_prompt_coverage.py
+  - tests/test_bug2_include_gate.py
+  - tests/test_bug3_planner_include.py
+  - tests/test_bug4_reason_line.py
+  - tests/test_bug1_step3_supplier_details.py
+  # parser prompt-cache tests
+  - tests/test_prompt_cache.py
+  # local parser-Intent cache tests
+  - tests/test_intent_cache.py
+  # CF-3 corpus-consistency guard
+  - tests/test_corpus_consistency.py
+  # Phase 2 finding-specific regressions
+  - tests/test_f001_list_all_flag.py
+  - tests/test_f002_classify_surfaced.py
+  - tests/test_f006_alpha_order_number.py
+  - tests/test_f007_empty_child_ack.py
+  - tests/test_f008_classification_status.py
+  - tests/test_f010_filtered_count.py
+  # Entity-census fixes, 2026-12-01. D-04 (day-granularity recency) and
+  # D-08 (a column the pod cannot supply must be disclosed, not silently
+  # substituted). Both were found by the per-entity prompt census, not by
+  # a unit test — the census came first, these pin the fix.
+  - tests/test_d04_relative_days.py
+  - tests/test_d08_absent_column_disclosure.py
+  # D-12 (2026-12-02): a filter type borrowed from a sibling entity
+  # ('by_supplier', declared on TaxRegistration) was refused on
+  # PurchaseOrder, which declares plain 'supplier'.
+  - tests/test_d12_filter_type_alias.py
+  # D-09 (2026-12-02): the parser read 'EIP Inc.' — the sentence's own
+  # full stop — and LIKE '%EIP Inc.%' returned 0 rows over 1,785 real
+  # orders. The reader's term is normalised; stored names are not,
+  # because 'Dell Inc.' and 'Howell Engineering Inc.' really end in a dot.
+  - tests/test_d09_supplier_name_punctuation.py
+  # D-13 (2026-12-02): child collections had no explicit row order, so a
+  # "show every line" answer inherited the pod's optimiser. PO
+  # 300000079221005 returned LineNumber [4..21,1,2,3] on three consecutive
+  # runs with the tool's own projection, and [1..21] with a narrower one.
+  # All five child tools now send orderBy AND sort client-side — the sort
+  # is the guarantee, because this pod silently ignores things it accepts.
+  - tests/test_d13_child_row_order.py
+  # D-03/G2 (2026-12-02): the three PO line filters (line_number, line_type,
+  # line_total_above) and the executor operators they need.
+  - tests/test_d03_line_filters.py
+  # D-A9 (2026-12-03): the Batch A non-pass prompts — balance synonym,
+  # outstanding total, line reconciliation, hold tally and hold grouping.
+  - tests/test_da9_batch_a_nonpass.py
+  # D-A3 (2026-12-03): the AP invoice-line filters and the Block-2 refusal
+  # guard. Same filter types as the PO trio, resolved per source entity.
+  - tests/test_da3_ap_line_filters.py
+  # D-11/D-06 (2026-12-02): child-set count and zero-quantity yes/no answers.
+  - tests/test_g3_presence_and_child_count.py
+  # G5 (2026-12-02): a per-line figure must come from a line row.
+  - tests/test_g5_line_field_resolution.py
+  # G4 (2026-12-02): a per-document breakdown of its child rows.
+  - tests/test_g4_line_breakdown.py
+  # G7 (2026-12-02): the fixed PO-line table names which amount it shows.
+  - tests/test_g7_line_amount_label.py
+  - tests/test_f011_po_relative_date.py
+  - tests/test_f012_truncation_sample.py
+  - tests/test_f014_aggregate_projection.py
+  - tests/test_f015_empty_bucket_truncation.py
+  # F-016 added 2026-09-24; was landed with PR #166 but not bundled.
+  - tests/test_f016_list_cap.py
+  - tests/test_f017_child_field_resolution.py
+  - tests/test_f018_invoice_number.py
+  - tests/test_f019_account_number.py
+  - tests/test_f020_supplier_contacts_summary.py
+  - tests/test_f027_country_column.py
+  - tests/test_f033_refusal_example.py
+  - tests/test_f036_truncation_wording.py
+  - tests/test_f039_aggregate_difference_phrase.py
+  - tests/test_f041_ar_child_root.py
+  - tests/test_f044_double_encoded_value.py
+  - tests/test_f046_invoice_relative_date.py
+  - tests/test_f047_po_last_updated.py
+  - tests/test_f048_vague_relative.py
+  - tests/test_f049_invoice_created_dates.py
+  - tests/test_f133_paging_ceiling_shared.py
+  - tests/test_f051_summary_gate.py
+  # F-003 added 2026-09-24 (was landed with PR #167 but not bundled).
+  - tests/test_f003_modes_reachable.py
+  # F-045 added 2026-09-24 (window 18, PR #170).
+  - tests/test_f045_created_since_priority.py
+  # F-053 and F-055 added 2026-09-28 (window 23, PR #174/#175).
+  - tests/test_f053_open_po_filter.py
+  - tests/test_f055_days_conversion.py
+  # F-056 added 2026-09-28 (window 25).
+  - tests/test_f056_supplier_pos_buyers.py
+  # Window 28: bundle-manifest tripwire (checks this very file).
+  - tests/test_bundle_manifest.py
+  - tests/test_f058_period_bounds.py
+  - tests/test_sql_emitter.py
+  - tests/test_sql_overlay_coverage.py
+  # Phase-3 sample-and-disclose test files for PRs #3-#7 (the three
+  # earlier ones are already listed above under
+  # tests/test_sample_and_disclose_po.py,
+  # test_sample_and_disclose_supplier.py, and
+  # test_sample_and_disclose_invoice.py).
+  - tests/test_sample_and_disclose_standard_receipt.py
+  - tests/test_sample_and_disclose_credit_memo.py
+  - tests/test_sample_and_disclose_customer_account.py
+  - tests/test_sample_and_disclose_receivables_invoice.py
+
+  # ── Phase 4d: API + UI clients (built ahead of schedule per Doc A §10.7) ──
+  api_ui:
+  - src/spire/api/server.py
+  - src/spire/api/models.py
+  - src/spire/api/translate.py
+  - src/spire/ui/app.py
+  - src/spire/ui/__main__.py
+  - tests/test_api_endpoints.py
+  - tests/test_api_translate.py
+
+excludes:
+- traces
+- traces/*
+- test_results
+- test_results/*
+- personas.yaml
+- '*.pyc'
+- __pycache__
+- __pycache__/*
+- '*.egg-info'
+- '*.egg-info/*'
+- .git
+- .git/*
+- '*Zone.Identifier'
+- '*.svg'
+- '*.png'
+- '*.pdf'
+- '*.docx'
+- context_out
+- context_out/*
+- docs/archive/*
+- docs/audit/archive
+- docs/audit/archive/*
+- archive
+- isolation
+- isolation/*
+- 15_po_relative_date_filters_after.txt
+- 15_po_relative_date_filters_after2.txt
+- 15_po_relative_date_filters_before.txt
+- source-tree.txt
+# Infrastructure, not context content. These are build/deploy/runtime
+# plumbing that a context reader never needs, so they are excluded rather
+# than bundled. Added 2026-11-27 to close the other half of the manifest
+# drift: they were tracked but appeared in no bundle, so the
+# "every tracked file is in a bundle" guard could never pass.
+- .dockerignore
+- .env.example
+- Dockerfile
+- docker-compose.yml
+- docker-compose.dev.yml
+- ngrok-util.sh

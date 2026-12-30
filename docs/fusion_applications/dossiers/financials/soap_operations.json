@@ -1,0 +1,15 @@
+{
+  "meta": {
+    "application": "Financials",
+    "module": "Oracle Fusion U.S. Federal Financials",
+    "release": "26D",
+    "book": "SOAP Web Services for Financials (oeswf)",
+    "doc_id": "G59658-01",
+    "toc_url": "https://docs.oracle.com/en/cloud/saas/financials/26d/oeswf/toc.htm",
+    "fetched": "2026-12-21",
+    "module_pages": 0
+  },
+  "pages": [],
+  "services": [],
+  "service_data_objects": []
+}

@@ -1,0 +1,125 @@
+S.No,Pillar,Module,Abbre,Entity,PhysicalTable,Class,ChainBuilt,PromptFile,Origin,Notes
+1,Financials,Cash Management,CM (CE),BANK_ACCOUNT_USES,CE_BANK_ACCT_USES_ALL,E,No,,sme,Which bank account is used by which legal entity / business unit. Distinct from the account itself.
+2,Financials,Cash Management,CM (CE),CE_BANKS,CE_BANKS_V (not in dump),E,No,entity_35_CEBank_10.txt,ours,
+3,Financials,Cash Management,CM (CE),CE_BANK_ACCOUNTS,CE_BANK_ACCOUNTS (not in dump),E,No,entity_37_CEBankAccount_10.txt,ours,
+4,Financials,Cash Management,CM (CE),CE_BANK_BRANCHES,not in dump,E,No,entity_36_CEBankBranch_10.txt,ours,
+5,Financials,Cash Management,CM (CE),CE_CASHFLOWS,not in dump,E,No,entity_41_CECashflow_10.txt,ours,
+6,Financials,Cash Management,CM (CE),CE_RECONCILIATION,not in dump,E,No,entity_40_CEReconciliation_10.txt,ours,
+7,Financials,Cash Management,CM (CE),CE_STATEMENT_HEADERS,not in dump,E,No,entity_38_CEStatementHeader_10.txt,ours,
+8,Financials,Cash Management,CM (CE),CE_STATEMENT_LINES,not in dump,E,No,entity_39_CEStatementLine_10.txt,ours,
+9,Financials,General Ledger,GL,CODE_COMBINATIONS,GL_CODE_COMBINATIONS,E,No,entity_29_GLCodeCombination_10.txt,sme+ours,V2 marks this n/a (reference); old sheet treats it as prompt-worthy.
+10,Financials,General Ledger,GL,EXCHANGE_RATE,GL_DAILY_RATES,E,No,,sme,"Rate lookup by currency, type and date; needed for any converted amount."
+11,Financials,General Ledger,GL,GL_BALANCES,GL_BALANCES,E,No,entity_33_GLBalance_10.txt,sme+ours,
+12,Financials,General Ledger,GL,GL_CHART_OF_ACCOUNTS,FND_FLEX_VALUE_SETS (ambiguous - confirm),R,No,entity_28_GLChartOfAccounts_10.txt,ours,Chart-of-accounts CONFIGURATION. Backed by the FND_KF_* / FND_VS_* set the SME list groups as CHART_OF_ACCOUNTS_VALUE_SETS - which resolves the earlier ambiguity. CODE_COMBINATIONS is the usable entity.
+13,Financials,General Ledger,GL,GL_JOURNALS,GL_JE_HEADERS,E,No,entity_31_GLJournalHeader_10.txt,sme+ours,
+14,Financials,General Ledger,GL,GL_JOURNAL_BATCHES,GL_JE_BATCHES,E,No,entity_30_GLJournalBatch_10.txt,sme+ours,
+15,Financials,General Ledger,GL,GL_JOURNAL_LINES,GL_JE_LINES,E,No,entity_32_GLJournalLine_10.txt,sme+ours,
+16,Financials,General Ledger,GL,GL_LEDGERS,GL_LEDGERS,R,No,entity_27_GLLedger_10.txt,sme+ours,"Ledger definition; answers ""which ledger"", not a transaction ledger."
+17,Financials,General Ledger,GL,GL_PERIODS,GL_PERIODS,R,No,entity_34_GLPeriod_10.txt,sme+ours,Accounting period definition; the OPEN/CLOSED state is GL_PERIOD_STATUS.
+18,Financials,General Ledger,GL,GL_PERIOD_STATUS,GL_PERIOD_STATUSES,E,No,,sme,"Open/closed state per ledger and period. ""Can I post to March"" is a different question from ""what is period March""."
+19,Financials,General Ledger,GL,GL_SUSPENSE,view over GL_BALANCES,E,No,entity_74_GLSuspenseAccount_10.txt,ours,
+20,Financials,Payables,AP,AP_CHECKS,AP_CHECKS_ALL,E,No,,ours,
+21,Financials,Payables,AP,AP_HOLDS,AP_HOLDS_ALL,E,Yes,entity_17_InvoiceHold_10.txt,sme+ours,
+22,Financials,Payables,AP,AP_HOLD_CODES,AP_HOLD_CODES,R,No,,ours,"Hold-name lookup. It answers ""which hold types"", not ""which holds"" - InvoiceHold is the entity."
+23,Financials,Payables,AP,AP_INVOICES,AP_INVOICES_ALL,E,Yes,entity_12_Invoice_10.txt,sme+ours,
+24,Financials,Payables,AP,AP_INVOICE_BATCHES,AP_BATCHES_ALL,E,No,,ours,
+25,Financials,Payables,AP,AP_INVOICE_DISTRIBUTIONS,AP_INVOICE_DISTRIBUTIONS_ALL,E,No,entity_14_APInvoiceDistribution_10.txt,sme+ours,
+26,Financials,Payables,AP,AP_INVOICE_LINES,AP_INVOICE_LINES_ALL,E,Yes,entity_13_InvoiceLine_10.txt,sme+ours,
+27,Financials,Payables,AP,AP_INVOICE_PAYMENTS,AP_INVOICE_PAYMENTS_ALL,E,No,entity_16_APInvoicePayment_10.txt,sme+ours,
+28,Financials,Payables,AP,AP_PAYMENT_HISTORY,AP_INVOICE_PAYMENT_HISTORY_V,E,No,,ours,
+29,Financials,Payables,AP,AP_PAYMENT_SCHEDULES,AP_PAYMENT_SCHEDULES_ALL,E,No,entity_15_APPaymentSchedule_10.txt,sme+ours,
+30,Financials,Payables,AP,AP_TAX_LINES,no table in any supplied dump,E,No,entity_18_APTaxLine_10.txt,ours,
+31,Financials,Payables,AP,AP_WITHHOLDING_TAX_GROUPS,AP_AWT_GROUPS,R,No,,ours,"Withholding-tax group definition; a setup dimension, not a document."
+32,Financials,Payables,AP,PAYEES,IBY_EXTERNAL_PAYEES_ALL,E,No,,ours,
+33,Financials,Payables,AP,PAYMENTS,IBY_PAYMENTS_ALL,E,No,,ours,
+34,Financials,Payables,AP,PAYMENT_TERMS,AP_TERMS_TL / RA_TERMS,E,No,,sme,"Answers ""what are the terms on this invoice"" - a real SME question. We had it only as an n/a reference row."
+35,Financials,Payables,AP,PROJECTS,PJF_PROJECTS_ALL_VL,E,No,,ours,
+36,Financials,Payables,AP,PROJECT_TASKS,PJF_TASKS_V,R,No,,ours,Task breakdown of a project; named on a distribution rather than queried alone.
+37,Financials,Receivables,AR,AR_ACCOUNTING_DISTRIBUTIONS,RA_CUST_TRX_LINE_GL_DIST_ALL,E,No,entity_21_ARAccountingDistribution_10.txt,sme+ours,
+38,Financials,Receivables,AR,AR_ADJUSTMENTS,AR_ADJUSTMENTS_ALL (not in dump),E,No,entity_26_ARAdjustment_10.txt,ours,
+39,Financials,Receivables,AR,AR_CREDIT_MEMOS,RA_CUSTOMER_TRX_ALL (TransactionType split),E,Yes,entity_25_CreditMemo_10.txt,ours,
+40,Financials,Receivables,AR,AR_CREDIT_MEMOS (account level),RA_CUSTOMER_TRX_ALL (TransactionType split),E,Yes,entity_71_AccountCreditMemo_10.txt,ours,
+41,Financials,Receivables,AR,AR_INVOICES,RA_CUSTOMER_TRX_ALL,E,Yes,entity_19_ReceivablesInvoice_10.txt,sme+ours,
+42,Financials,Receivables,AR,AR_INVOICE_LINES,RA_CUSTOMER_TRX_LINES_ALL,E,Yes,entity_20_ReceivablesInvoiceLine_10.txt,sme+ours,
+43,Financials,Receivables,AR,AR_INVOICE_TRANSACTION_DFF,"DFF child, not in dump",E,Yes,entity_69_ReceivablesInvoiceTransactionDFF_10.txt,ours,
+44,Financials,Receivables,AR,AR_PAYMENT_SCHEDULES,AR_PAYMENT_SCHEDULES_ALL,E,Yes,entity_22_AR_PAYMENT_SCHEDULES_10.txt,sme+ours,Old sheet counts this entity twice (serials 26 and 76).
+45,Financials,Receivables,AR,AR_RECEIPTS,AR_CASH_RECEIPTS_ALL,E,Yes,entity_23_StandardReceipt_10.txt,sme+ours,
+46,Financials,Receivables,AR,AR_RECEIPTS (account level),AR_CASH_RECEIPTS_ALL (account-level child),E,Yes,entity_70_AccountReceipt_10.txt,ours,
+47,Financials,Receivables,AR,AR_RECEIPT_APPLICATIONS,AR_RECEIVABLE_APPLICATIONS_ALL,E,Yes,entity_24_AccountReceiptApplication_10.txt,sme+ours,
+48,Financials,Receivables,AR,AR_RECEIPT_HISTORY,AR_CASH_RECEIPT_HISTORY_ALL,E,No,,ours,
+49,Financials,Receivables,AR,AR_SUBSCRIPTIONS,OSS_SUBSCRIPTIONS,E,No,,ours,
+50,Financials,Receivables,AR,AR_TAX_LINES,ZX_LINES,E,Yes,entity_68_ReceivablesTaxLine_10.txt,sme+ours,
+51,Financials,Receivables,AR,CUSTOMER_ACCOUNTS,HZ_CUST_ACCOUNTS,E,Yes,entity_73_CustomerAccount_10.txt,sme+ours,
+52,Financials,Receivables,AR,CUSTOMER_ACCOUNT_SITES,HZ_CUST_ACCT_SITES_ALL,E,No,,ours,
+53,Financials,Receivables,AR,CUSTOMER_PROFILES,HZ_CUSTOMER_PROFILES_F,R,No,,ours,Collections profile (credit limit etc.) hangs off the customer account.
+54,SCM & Procurement,Inventory,INV,INVENTORY_ORGANIZATION,INV_ORG_PARAMETERS,E,No,,sme,"Inventory org master. On-hand, reservations and transactions are all scoped to it."
+55,SCM & Procurement,Inventory,INV,LOT,INV_LOT_NUMBERS,E,No,,sme,Lot/batch master - the traceability object behind on-hand and receipts.
+56,SCM & Procurement,Inventory,INV,PICK_SLIPS,INV_PICK_SLIP_NUMBERS,E,No,,ours,
+57,SCM & Procurement,Inventory,INV,RESERVATIONS,INV_RESERVATIONS,E,No,,ours,
+58,SCM & Procurement,Inventory,INV,SUBINVENTORIES,INV_SECONDARY_INVENTORIES,E,No,,ours,
+59,SCM & Procurement,Inventory,INV,SUPPLY,RCV_SUPPLY / INV_SUPPLY,E,No,,ours,
+60,SCM & Procurement,Order Management,OM,CARRIERS,WSH_CARRIERS_V,R,No,,ours,Shipping carrier lookup named on a delivery.
+61,SCM & Procurement,Order Management,OM,DELIVERIES,WSH_NEW_DELIVERIES,E,No,,ours,
+62,SCM & Procurement,Order Management,OM,DELIVERY_DETAILS,WSH_DELIVERY_DETAILS,E,No,,ours,
+63,SCM & Procurement,Order Management,OM,FULFILLMENT_LINES,DOO_FULFILL_LINES_ALL,E,No,,ours,
+64,SCM & Procurement,Order Management,OM,INVENTORY_TRANSACTIONS,INV_MATERIAL_TXNS,E,No,,ours,
+65,SCM & Procurement,Order Management,OM,MOVE_ORDERS,INV_TXN_REQUEST_HEADERS,E,No,,ours,
+66,SCM & Procurement,Order Management,OM,MOVE_ORDER_LINES,INV_TXN_REQUEST_LINES,E,No,,ours,
+67,SCM & Procurement,Order Management,OM,ONHAND_QUANTITIES,INV_ONHAND_QUANTITIES_DETAIL,E,No,,ours,
+68,SCM & Procurement,Order Management,OM,ORCHESTRATION_GROUPS,DOO_ORCHESTRATION_GROUPS,E,No,,ours,
+69,SCM & Procurement,Order Management,OM,SALES_ORDERS,DOO_HEADERS_ALL,E,No,,ours,
+70,SCM & Procurement,Order Management,OM,SALES_ORDER_LINES,DOO_LINES_ALL,E,No,,ours,
+71,SCM & Procurement,Order Management,OM,STANDARD_COSTS,CST_STD_COSTS,E,No,,ours,
+72,SCM & Procurement,Procurement,PO,PO_DISTRIBUTIONS,PO_DISTRIBUTIONS_ALL,E,Yes,entity_04_PODistribution_10.txt,sme+ours,
+73,SCM & Procurement,Procurement,PO,PO_HEADERS,PO_HEADERS_ALL,E,Yes,entity_01_PurchaseOrder_10.txt,sme+ours,
+74,SCM & Procurement,Procurement,PO,PO_LINES,PO_LINES_ALL,E,Yes,entity_02_PurchaseOrderLine_10.txt,sme+ours,
+75,SCM & Procurement,Procurement,PO,PO_SCHEDULES,PO_LINE_LOCATIONS_ALL,E,Yes,entity_03_POSchedule_10.txt,sme+ours,
+76,SCM & Procurement,Procurement,PO,RECEIVING_SHIPMENTS,RCV_SHIPMENT_HEADERS,E,No,,ours,
+77,SCM & Procurement,Procurement,PO,RECEIVING_SHIPMENT_LINES,RCV_SHIPMENT_LINES,E,No,,ours,
+78,SCM & Procurement,Procurement,PO,RECEIVING_TRANSACTIONS,RCV_TRANSACTIONS,E,No,,ours,
+79,SCM & Procurement,Procurement,PO,REQUISITIONS,POR_REQUISITION_HEADERS_ALL,E,No,,ours,
+80,SCM & Procurement,Procurement,PO,REQUISITION_DISTRIBUTIONS,POR_REQ_DISTRIBUTIONS_ALL,E,No,,ours,
+81,SCM & Procurement,Procurement,PO,REQUISITION_LINES,POR_REQUISITION_LINES_ALL,E,No,,ours,
+82,SCM & Procurement,Product Information Management,PIM,ITEM,EGP_SYSTEM_ITEMS_B,E,No,,sme,"Item master. Absent from our catalog entirely, which is indefensible: every PO line, invoice line and on-hand row names an item."
+83,SCM & Procurement,Product Information Management,PIM,ITEM_CATEGORY,EGP_CATEGORIES_B / EGP_ITEM_CATEGORIES,E,No,,sme,"Category tree and item-to-category assignment. Answers ""which items are in category Y"" and is the grouping behind spend-by-category."
+84,SCM & Procurement,Suppliers,POZ,BANK_ACCOUNTS,IBY_EXT_BANK_ACCOUNTS,E,No,entity_10_SupplierBankAccount_10.txt,sme+ours,
+85,SCM & Procurement,Suppliers,POZ,PARTY_SITES,HZ_PARTY_SITES,E,Yes,entity_08_Address_10.txt,sme+ours,
+86,SCM & Procurement,Suppliers,POZ,SUPPLIERS,POZ_SUPPLIERS,E,Yes,entity_05_Supplier_10.txt,sme+ours,
+87,SCM & Procurement,Suppliers,POZ,SUPPLIER_CLASSIFICATIONS,child of Supplier (table not in dump),E,Yes,entity_09_Classification_10.txt,sme+ours,
+88,SCM & Procurement,Suppliers,POZ,SUPPLIER_CONTACTS,POZ_SUPPLIER_CONTACTS_V,E,Yes,entity_07_Contact_10.txt,sme+ours,
+89,SCM & Procurement,Suppliers,POZ,SUPPLIER_SITES,POZ_SUPPLIER_SITES_ALL_M,E,Yes,entity_06_Site_10.txt,sme+ours,
+90,SCM & Procurement,Suppliers,POZ,TAX_REGISTRATIONS,ZX_REGISTRATIONS,E,Yes,entity_11_TaxRegistration_10.txt,sme+ours,
+91,HCM,Absence,ANC,ABSENCE_ENTRIES,ANC_PER_ABS_ENTRIES,E,No,entity_56_ANC_PER_ABS_ENTRIES_10.txt,sme+ours,
+92,HCM,Absence,ANC,ABSENCE_PLANS,ANC_ABSENCE_PLANS_F,E,No,entity_55_ANC_ABSENCE_PLANS_F_10.txt,sme+ours,
+93,HCM,Absence,ANC,ABSENCE_PLAN_ENROLLMENTS,ANC_PER_PLAN_ENROLLMENT,E,No,,ours,
+94,HCM,Absence,ANC,ABSENCE_TYPES,ANC_ABSENCE_TYPES_F,E,No,entity_54_ANC_ABSENCE_TYPES_F_10.txt,sme+ours,
+95,HCM,Absence,ANC,ACCRUAL_ENTRIES,ANC_PER_ACCRUAL_ENTRIES,E,No,entity_57_ANC_PER_ACCRUAL_ENTRIES_10.txt,sme+ours,
+96,HCM,Benefits,BEN,BEN_LER_F,not in dump,E,No,entity_60_BEN_LER_F_10.txt,ours,
+97,HCM,Benefits,BEN,BEN_PGM_F,not in dump,E,No,entity_58_BEN_PGM_F_10.txt,ours,
+98,HCM,Benefits,BEN,BEN_PL_F,not in dump,E,No,entity_59_BEN_PL_F_10.txt,ours,
+99,HCM,Benefits,BEN,BEN_PRTT_ENRT_RSLT_F,not in dump,E,No,entity_61_BEN_PRTT_ENRT_RSLT_F_10.txt,ours,
+100,HCM,Global HR,HR,ASSIGNMENTS,PER_ALL_ASSIGNMENTS_F,E,No,,ours,
+101,HCM,Global HR,HR,DEPARTMENTS,PER_DEPARTMENTS,E,No,,ours,
+102,HCM,Global HR,HR,GRADES,PER_GRADES_F,E,No,,ours,
+103,HCM,Global HR,PER,JOBS,PER_JOBS,E,No,entity_46_PER_JOBS_F_10.txt,sme+ours,
+104,HCM,Global HR,HR,JOB_FAMILIES,PER_JOB_FAMILY_F_VL,E,No,,ours,
+105,HCM,Global HR,PER,PERIODS_OF_SERVICE,PER_PERIODS_OF_SERVICE,E,No,entity_45_PER_PERIODS_OF_SERVICE_10.txt,sme+ours,
+106,HCM,Global HR,HR,POSITIONS,HR_ALL_POSITIONS_F,E,No,entity_47_HR_ALL_POSITIONS_F_10.txt,sme+ours,
+107,HCM,Global HR,PER,WORKERS,PER_ALL_PEOPLE_F,E,Yes,entity_42_Buyer_10.txt,sme+ours,
+108,HCM,Payroll,PAY,DIR_CARDS,PAY_DIR_CARDS_F,E,No,,ours,
+109,HCM,Payroll,PAY,ELEMENT_TYPES,PAY_ELEMENT_TYPES_F,R,No,entity_50_PAY_ELEMENT_TYPES_F_10.txt,sme+ours,Payroll element definition; a setup dimension.
+110,HCM,Payroll,PAY,PAYROLLS,PAY_ALL_PAYROLLS_F,E,No,entity_49_PAY_ALL_PAYROLLS_F_10.txt,sme+ours,
+111,HCM,Payroll,PAY,PAYROLL_ACTIONS,PAY_PAYROLL_ACTIONS,E,No,entity_52_PAY_PAYROLL_ACTIONS_10.txt,sme+ours,
+112,HCM,Payroll,PAY,PAYROLL_ASSIGNMENTS,PAY_PAYROLL_ASSIGNMENTS,E,No,,ours,
+113,HCM,Payroll,PAY,PAY_ELEMENT_ENTRIES_F,not in dump,E,No,entity_51_PAY_ELEMENT_ENTRIES_F_10.txt,ours,
+114,HCM,Payroll,PAY,PAY_RUN_RESULTS,PAY_RUN_RESULTS,E,No,entity_53_PAY_RUN_RESULTS_10.txt,sme+ours,
+115,HCM,Payroll,PAY,TIME_PERIODS,PAY_TIME_PERIODS,R,No,,ours,Payroll time-period dimension.
+116,HCM,Recruiting,ORC (IRC),IRC_CANDIDATES,not in dump,E,No,entity_65_IRC_CANDIDATES_10.txt,ours,
+117,HCM,Recruiting,ORC (IRC),IRC_OFFERS,not in dump,E,No,entity_67_IRC_OFFERS_10.txt,ours,
+118,HCM,Recruiting,ORC (IRC),IRC_REQUISITIONS_B,not in dump,E,No,entity_64_IRC_REQUISITIONS_B_10.txt,ours,
+119,HCM,Recruiting,ORC (IRC),IRC_SUBMISSIONS,not in dump,E,No,entity_66_IRC_SUBMISSIONS_10.txt,ours,
+120,HCM,Time and Labor,OTL (HWM),HWM_TM_REC,not in dump,E,No,entity_62_HWM_TM_REC_10.txt,ours,
+121,HCM,Time and Labor,OTL (HWM),HWM_TM_REC_GRP,not in dump,E,No,entity_63_HWM_TM_REC_GRP_10.txt,ours,
+122,Enterprise,Enterprise Structures,ESS,BUSINESS_UNIT,HR_OPERATING_UNITS,E,No,,sme,"Every Fusion document is scoped to a business unit, and invoice BusinessUnit is a column we already project. Ours had no row for it."
+123,Enterprise,Enterprise Structures,ESS,LEGAL_ENTITY,XLE_ENTITY_PROFILES,E,No,,sme,Legal entity is the reporting boundary and the owner of the ledger.
+124,Enterprise,Enterprise Structures,ESS,LOCATION,HR_LOCATIONS,E,No,,sme,"Named location master, distinct from a supplier/customer site."
