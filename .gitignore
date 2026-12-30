@@ -221,3 +221,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Raw Oracle OpenAPI documentation dumps
+# Re-downloaded on demand by scripts/build_catalogue.py (--refresh)
+data/sources/
