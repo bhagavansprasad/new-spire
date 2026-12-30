@@ -123,6 +123,58 @@ def _attributes_from_item_schema(schemas: dict, schema_name: str) -> tuple[dict,
     return attrs, sorted(children)
 
 
+_PARAM = re.compile(r"\{([^}]+)\}")
+
+
+def _compile_children(root: str, paths: dict, schemas: dict) -> list[dict]:
+    """Child collections reachable under a root resource.
+
+    A Fusion child collection path looks like
+        /{root}/{rootParam}/child/{child}
+        /{root}/{rootParam}/child/{child}/{childParam}/child/{child2}
+    The last segment is the child collection name; the {..} segments are the
+    values the caller must supply to build the URL.
+    """
+    out: list[dict] = []
+    prefix = f"/{root}/"
+    for p, ops in paths.items():
+        if not p.startswith(prefix) or "/child/" not in p:
+            continue
+        if "get" not in ops:
+            continue
+        last = p.rsplit("/", 1)[-1]
+        if "{" in last or not last:
+            continue
+        # only collection endpoints (no trailing uniq-id segment)
+        if p.count("/child/") > 3:
+            continue
+        params = _PARAM.findall(p)
+        # response schema -> item response schema (same shape as a root list)
+        get_op = ops["get"]
+        ref = (get_op.get("responses", {}).get("default", {})
+               .get("content", {}).get("application/json", {})
+               .get("schema", {}))
+        item_schema = None
+        if "$ref" in ref:
+            coll = schemas.get(_ref_name(ref["$ref"])) or {}
+            items = (coll.get("properties") or {}).get("items") or {}
+            if isinstance(items, dict) and "$ref" in (items.get("items") or {}):
+                item_schema = _ref_name(items["items"]["$ref"])
+        attrs: dict = {}
+        if item_schema and item_schema in schemas:
+            attrs, _ = _attributes_from_item_schema(schemas, item_schema)
+        if not attrs:
+            continue
+        out.append({
+            "name": last,
+            "path": p,
+            "params": params,
+            "attributes": attrs,
+        })
+    out.sort(key=lambda c: (len(c["params"]), c["name"]))
+    return out
+
+
 def compile_book(book: dict, corpus_modules: dict[str, str]) -> tuple[dict, list]:
     """Return (resources dict, warnings list) for one OpenAPI spec."""
     path = SOURCES / book["file"]
@@ -204,6 +256,7 @@ def compile_book(book: dict, corpus_modules: dict[str, str]) -> tuple[dict, list
             "methods": methods,
             "attributes": attrs,
             "children": children,
+            "children_detail": _compile_children(root, paths, schemas),
         }
 
     return resources, warnings
@@ -272,7 +325,8 @@ def main() -> int:
         r = all_resources.get(probe)
         if r:
             print(f"  {probe}: {len(r['attributes'])} attrs, "
-                  f"{sum(1 for a in r['attributes'].values() if a['queryable'])} queryable")
+                  f"{sum(1 for a in r['attributes'].values() if a['queryable'])} queryable, "
+                  f"{len(r.get('children_detail', []))} child collections")
         else:
             print(f"  {probe}: MISSING")
     return 0
