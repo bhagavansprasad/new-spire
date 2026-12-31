@@ -1,0 +1,849 @@
+# FIX PLAN — from per-prompt patches to a generated query layer
+
+**Document control**
+
+| | |
+|---|---|
+| Status | **PROPOSAL — for approval.** No code written. Nothing committed on account of this document. |
+| Date | 2026-12-31 |
+| Prepared for | Sr. Principal Engineer (approval), sponsor bhagavan |
+| Subject system | **spire** — NL query over Oracle Fusion Cloud (`/home/bhagavan/aura/spire`, 1,825 commits, 361 merged PRs) |
+| Companion PoC | **new-spire** — REST-only promptkit (`/home/bhagavan/aura/new-spire`, 3 PRs) |
+| Provenance rule | spire paths are cited **read-only** for evidence. Nothing from spire is copied into new-spire, and nothing in spire is edited by this plan. |
+| How to verify | Appendix B lists every command used to produce every number in this document. |
+
+---
+
+## 0. One paragraph for the approver
+
+Spire has been given a **complete** schema: 3,204 tables, 909 views, 548 REST resources, 11,503 documented Payables columns, 283 foreign keys, and the pod's own column inventory (168,705 columns). It has 124,103 lines of code, 253 hand-written MCP tools, 277 test files, 68 registered gap files, and a 49-gap fix round that landed 361 guard tests. On 72 **unseen** user prompts it answers **40 (56%)** and refuses **31**. **Not one of the 31 refusals is "the column is missing."** They are almost all *"this operation is not declared"* (14) or *"this filter belongs to another entity"* (10) — i.e. the schema is complete and the **language-to-query semantic layer is not**. We propose to build that layer as **two generated artefacts (schema, join paths) plus two small curated catalogues (operators, metrics)**, and to let the LLM resolve words into that vocabulary rather than plan freely. On the measured evidence this closes an estimated 26–30 of the 31 refusals. Some things are **not** solvable — a join the pod does not carry, an out-of-scope report layout, a total over a capped scan — and the plan names them instead of pretending. **The ask: approve Phase 0–2 (design + benchmark + the two catalogues) and the definition of done (≥66/72 on the frozen set, 0 wrong answers), before any change to spire's answer path.**
+
+---
+
+## 1. The ask
+
+| # | Decision | Why now |
+|---|---|---|
+| 1 | Approve the **diagnosis** (§7): the bottleneck is a missing query-semantics layer, not missing schema | 72-prompt evidence (§5) |
+| 2 | Approve the **design** (§9): 5 layers, 2 generated + 2 curated + 1 engine | closes 71% of refusals with two catalogues |
+| 3 | Approve **Phase 0 first** (§12): freeze the 72-prompt benchmark and a scoring script, before building | without it, "is this better?" is unanswerable |
+| 4 | Approve the **definition of done**: ≥66/72, zero wrong answers, remaining refusals are named | makes the work falsifiable |
+
+Not asked: a rewrite of spire. The stage pipeline, the deterministic planner, the KG, the guard tests and the corpora stay (§10).
+
+---
+
+## 2. Problem statement
+
+### 2.1 In the sponsor's words (verbatim, 2026-12-31)
+
+> 1. "I keep getting refused prompts, inspite of adding tables, views, columns, schema and REST API details at the beginning"
+> 2. "After some time, it has become I need to give a fix every prompt, I wanted to be generic because it has all the details"
+> 3. "I need to get the columns based on the prompt"
+>
+> "I spend enough time in understanding gaps, where to fix, which part of the pipeline, but had very little success."
+
+All three are symptoms of **one** structural condition: *a capability must be declared in seven places before spire can answer, and the seventh hand is a model sample.*
+
+### 2.2 Formal statement
+
+Let a prompt be a sentence $p$ and the Fusion API a set of resources $R$ with attributes $A$, relationships $E$, and a pod behaviour function $\beta$. Today spire answers $p$ iff a hand-written entry exists in each of seven representations (rows **R1–R7**, §7.1). The capability surface is therefore **the intersection of seven hand-maintained sets**, which grows by enumeration (one prompt class at a time), not by composition.
+
+The measured consequences:
+
+| Symptom | Measurement | Where |
+|---|---|---|
+| Refusals on unseen prompts | 31 of 72 (43%) | `evidence/w28_set{98,99,100}_verbose.log` |
+| The same failure class returns | 10 seam families, PF-1 … PF-10 | `docs/fusion_applications/gaps/HUNTING_PLAN.md` §12 |
+| Per-prompt patch growth | 19 `_apply_*` repairs, 76 `re.compile` calls, 5,571-line `parser.py` | `src/spire/nl_parser/parser.py` |
+| Non-determinism of the decision | 5 of 13 BIP prompts differ across 3 cold parses at temperature 0 | `docs/fusion_applications/gaps/G5_no_stability_contract.md` |
+| Context cost per prompt | 72 parse calls, **85,849 input tokens average**, 6,181,103 total | `evidence/w28_set*_verbose.log` |
+| False statements about data | "the pod holds no value" when the column exists | `docs/fusion_applications/gaps/G21_country_column_blank_after_projection.md`, `.../G22_phantom_enabled_column.md` |
+
+### 2.3 What "done" looks like
+
+1. A prompt that names any attribute in the resource's vocabulary, and any filter on any entity reachable by a path, **gets planned without new code**.
+2. A prompt outside the vocabulary gets a refusal that **names the missing declaration** ("no metric `outstanding` on Invoice — add one row"), not a general "cannot".
+3. Adding a capability is **one declaration**, not seven edits.
+4. The same prompt returns the same answer on repeat runs (tabled decisions, not sampled ones).
+5. The honest refusals stay honest: no invented join, no sample presented as a total.
+
+---
+
+## 3. The analogy (plain language)
+
+**3.1 You gave it a dictionary, and it built a phrasebook.**
+
+Spire was handed the whole dictionary: every table, view, column, REST resource, foreign key and endpoint. A dictionary tells you what words exist — it does not tell you how to build a sentence. So spire wrote itself a **phrasebook**: one entry per sentence it has already seen. The 253 tools, 143 `.sysprompt` files (1.1 MB), 19 repairs and 67 regexes *are* the phrasebook. When a user says a sentence that is in the phrasebook, it answers instantly. When a user says a sentence the phrasebook has never seen — even though every word in it is in the dictionary — it says *"I can't"*.
+
+**3.2 The seven hands.**
+
+A word has to travel through seven hands before an answer comes out (corpus → knowledge graph → tool → parser prose → repairs → planner registry → answer template). A refusal means *some* hand dropped it — and it is not always the same hand. That is why each fix lands somewhere different, and why the same *kind* of failure keeps coming back. Adding a capability today means writing the same word into seven places by hand; miss one and it fails at that seam. That is symptom 2 exactly: "one fix every prompt."
+
+**3.3 The photocopier.**
+
+One of the hands is a language model. Even with temperature 0, the same sentence came back with two different readings in 5 of 13 trials. It is a photocopier that sometimes changes a digit: no matter how good the form is, you cannot trust the count. **Determinism has to come from a table, not from a sample.**
+
+**3.4 The shelf that does not exist.**
+
+No grammar can produce a book that is not on the shelves. There is no foreign key joining an AP payment to a bank statement line on this pod. A good system says "there is no link — here is what I can compare" rather than joining on a lucky guess.
+
+### 3.5 The mapping
+
+| Analogy | System | Evidence |
+|---|---|---|
+| Dictionary | corpus + generated schema: 3,204 tables, 909 views, 548 REST resources, 11,503 Payables columns | `docs/fusion_applications/dossiers/financials/{tables,views,rest_resources}.json` |
+| Phrasebook | 253 tools + 143 sysprompt files + repairs + regexes | `src/spire/mcp_server/server.py`, `src/spire/nl_parser/context/` |
+| Seven hands | the seven representations (§7.1) | this document §7 |
+| Grammar missing | no operator catalogue, no metric catalogue, no path graph | §5.2 families A, B, D |
+| Photocopier | model parse at temp 0 flipping 5/13 | `docs/fusion_applications/gaps/G50_ap_invoice_aging_outcome_flips.md` … `G54_unposted_journals_outcome_flips.md` (all five named in §14.2) |
+| Empty shelf | no FK payments ↔ bank transactions | `docs/fusion_applications/gaps/G24_no_paymentinvoice_to_invoice_link.md` |
+
+---
+
+## 4. Efforts to date — what was built, what it produced
+
+### 4.1 By the numbers (all measured 2026-12-31)
+
+| Dimension | Measure | Path |
+|---|---:|---|
+| Commits / merged PRs | **1,825 / 361** | `git log` in `/home/bhagavan/aura/spire` |
+| Python, `src/spire` | **124,103 lines** | `find src/spire -name '*.py' \| xargs wc -l` |
+| — MCP server + tools | 72,056 lines, **253 `@mcp.tool()` tools in 114 tool files** | `src/spire/mcp_server/` |
+| — synthesizer | 19,194 lines (of which 3,809 are prompt text) | `src/spire/synthesizer/` |
+| — parser | 14,210 lines; `parser.py` 5,571 lines, 76 `re.compile`, 19 `_apply_*` repairs | `src/spire/nl_parser/` |
+| — planner | 4,660 lines | `src/spire/planner/` |
+| — executor | 1,007 lines | `src/spire/executor/executor.py` |
+| Tests | **277 `test_*.py`**; 361 guard tests added in the last fix round | `tests/` |
+| Gap files | **68** (G1 … G68) | `docs/fusion_applications/gaps/` |
+| Prompt sets | 101 files; **410 prompt blocks** in the fix round | `prompts/financials/` |
+| System prompt corpus | **143 `.sysprompt` files, 1.1 MB** | `src/spire/nl_parser/context/` |
+| Generator scripts | ~80 in `scripts/`, 40+ `gen_wNN_kg.py` one-shot generators | `scripts/` |
+
+**The cost, in one line:** 124k lines and 361 PRs bought a system that answers a *known* sentence class deterministically and refuses an *unknown* one — because capability is typed in by hand, seven times, one sentence class at a time.
+
+### 4.2 The last fix round, honestly (Window 21–27, 2026-12-26 → 12-30)
+
+| Measure | Result |
+|---|---:|
+| Gaps closed in 7 groups (A–G) | **49** |
+| Guard tests added | **361** |
+| Gate after every gap | 21 pass / 0 fail |
+| Whole-set run (sets 44–92) | **410 prompts: 348 answer / 61 refusal / 1 timeout / 0 error** |
+| Matched its own `# Predict:` line | **402 of 410** |
+| **New gaps the round's own stability check found** | **G50–G54 (5)** |
+
+The round was executed well — nine-question root cause per gap, revert control, guard test, gate. And it still found **five new defects in its last measurement**, because the decision itself flips between runs (§6.3). That is the strongest single argument that more gaps of the same kind are waiting.
+
+### 4.3 What worked — keep it
+
+| Holds | Evidence |
+|---|---|
+| Stage pipeline (classify → parse → plan → execute → synthesize → render) | failures localise to one stage |
+| **KG as planner, deterministic** | `generate_plan(intent, reference_date)` makes no model call — `src/spire/planner/planner.py:108` |
+| Guard tests + matrix/depth corpora | 277 test files |
+| Hallucination guard | `src/spire/synthesizer/response_validation.py` (955 lines) |
+| Honest refusal as a first-class outcome | refusal flavours in `src/spire/nl_parser/result.py` |
+| A pattern register for every gap | `HUNTING_PLAN.md` §12 |
+
+---
+
+## 5. Evidence 1 — 72 unseen prompts (Window 28, 2026-12-31)
+
+**Why this is the most useful evidence in the document:** these are the sponsor's own prompts, written without reference to the implementation — **not the sentence classes the system was built for.** Everything else in this document is about a system; this section is about whether it answers questions a real user asks. The answer rate on these 72 is the honest measure.
+
+**Provenance.** Three user-written sets, no overlap with the 410-prompt corpus (all three files record "0 corpus hits"):
+
+- `prompts/financials/98_financials_advcollections_queries.txt` (21)
+- `prompts/financials/99_financials_ap_queries.txt` (33)
+- `prompts/financials/100_financials_cross_module_ap.txt` (18)
+- driver: `temp/w28_run_new_sets.sh`; logs: `evidence/w28_set98_verbose.log`, `evidence/w28_set99_verbose.log`, `evidence/w28_set100_verbose.log`
+
+### 5.1 Run summary
+
+| Set | Prompts | Answered | Refused | Error | Answer rate |
+|---|---:|---:|---:|---:|---:|
+| 98 — Advanced Collections | 21 | 17 | 4 | 0 | 81% |
+| 99 — Payables | 33 | 18 | 15 | 0 | 55% |
+| 100 — cross-module AP | 18 | 5 | 12 | 1 | 28% |
+| **Total** | **72** | **40** | **31** | **1** | **56%** |
+
+Answer rate falls as the questions get more ambitious: single-entity lookups 81%, Payables aggregates 55%, cross-module 28%.
+
+### 5.2 The 31 refusals, by family
+
+Grouped by the **shape of the ask**, not by module — because the same shape recurs across modules (see the end of §5.7).
+
+| Family | What it is | 98 | 99 | 100 | Total | Share |
+|---|---|---:|---:|---:|---:|---:|
+| **A. Operation not declared** — aggregate / group / bucket / ratio / trend / derived duration | the query needs an operator or a named metric the system does not have | 2 | 9 | 3 | **14** | **45%** |
+| **B. Filter owned by another entity** — the filter exists in the vocabulary but on a sibling entity | needs a path (FK) or a correct owner | 0 | 5 | 5 | **10** | **32%** |
+| **D. Comparison / join** | needs a declared metric pair and a join key | 0 | 0 | 3 | **3** | **10%** |
+| **C. Root / vocabulary resolution** | wrong entity picked, or record type unknown | 1 | 1 | 1 | **3** | **10%** |
+| **E. Out of scope** — report layout | a BI Publisher layout, not a data query | 1 | 0 | 0 | **1** | **3%** |
+| **Total refused** | | **4** | **15** | **12** | **31** | |
+| **+ Error** | answer synthesis exceeded the model's output cap (8,246 completion tokens) | | | **1** | **1** | |
+
+**Two families — A (14) and B (10) — are 24 of 31 refusals (77%).** Add C (root/vocabulary) and D (comparison) and you have 30 of 31 (**97%**); the one remaining refusal is a report layout, correctly out of scope.
+
+**Reconciliation with the first reading of this run (recorded honestly).** A first chat-level tally split the same 31 refusals into **seven** families: aggregation 13 · filter-other 9 · root/vocabulary 3 · comparison 3 · include 1 · ambiguity 1 · out-of-scope 1. That tally has two errors and this table is the corrected one:
+
+| Error in the first tally | Corrected |
+|---|---|
+| set 99 #18 (*"Which suppliers have the highest number of invoices awaiting payment?"*) was omitted from the aggregation family | **A is 14, not 13** (set 99 = 9, not 8) |
+| set 100 #16 (inactive supplier site, an **include/edge** ask) was kept separate | folded into **B** — it needs the supplier→sites path, same mechanism |
+| set 100 #2 (`missing_identifier` guard) was listed as "ambiguity" | folded into **C** — a root/guard policy, not a capability gap |
+
+**Net: A 14 · B 10 · D 3 · C 3 · E 1 = 31** — consistent with the 72-row table in §11. The earlier shares (42% / 29% / 10% / 10% / 3% / 3% / 3%) therefore become **45% / 32% / 10% / 10% / 3%**.
+
+### 5.3 Representative refusal texts (verbatim from the logs)
+
+| Prompt | Refusal, as the user saw it | Family |
+|---|---|---|
+| "What is the total outstanding liability in Accounts Payable?" | `unsupported_operation` — *"needs an aggregation/total over invoices; no aggregation op covers AP outstanding totals"* | A |
+| "Which suppliers have the highest average invoice values?" | `unsupported_operation` — *"an aggregation (average per supplier, then ranked) that is not one of the supported…"* | A |
+| "What is the monthly trend in invoice processing volume?" | `unsupported_operation` — *"grouping invoice volume by month over time… the allowed vocabulary has…"* | A |
+| "Which invoices have been approved but are not yet paid?" | `unsupported_filter` — **"Invoice cannot be filtered by 'approval_status' — it is a AbsenceEntry filter"** | B (and see §5.4) |
+| "Which suppliers have invoices pending for an unusually long time?" | `unsupported_filter` — *"Supplier cannot be filtered by 'pending' — it is a Invoice filter"* | B |
+| "Display invoice number, supplier name, … for outstanding invoices." | `unsupported_filter` — *"Supplier cannot be filtered by 'unpaid' — it is a filter of Invoice"* | B |
+| "Identify invoices where the invoiced quantity exceeds the quantity received…" | `unsupported_filter` — *"Invoice cannot be filtered by 'received_less_than_ordered' — it is a PurchaseOrder filter"* | B |
+| "Compare AP payments with … bank statement transactions…" | `unsupported_operation` — *"BankTransaction is not a valid include on Payment."* | D — **my reading: no FK exists** (see §8.2) |
+| "Show AP invoices associated with suppliers whose payment sites are inactive." | `unsupported_filter` — *"Site is not a valid target entity…"* | B (needs the supplier→sites child path) |
+| "Summarize outstanding AP payments by payment bank account and currency." | `unsupported_operation` — *"a grouping/aggregation over payments that is not one of the supported…"* | A |
+
+### 5.4 Two refusal texts that are themselves defects
+
+These matter because they are **wrong statements about the system**, not just refusals:
+
+1. **"Invoice cannot be filtered by 'approval_status' — it is a AbsenceEntry filter"** (set 99 #8, #9, #17). Approval status *is* an invoice attribute; the vocabulary has attributed the name to `AbsenceEntry`. The capability exists; the **ownership** is mis-declared. Closable by data, not by code.
+2. **"The question names suppliers, but the query was rooted on supplier invoices"** (set 99 #20). The prompt asks for invoice columns *for invoices in the current accounting year*; nothing in it asks for suppliers to be the root. This is a **root-choice** failure, not a missing capability.
+
+Also: set 100 #2 was refused `missing_identifier` (*"PurchaseOrder root has no identifier and no explicit list request"*) for *"Which purchase orders have been invoiced but have not yet been fully billed?"* — the guard demanded an identifier from a question that was asking for a filtered list. A guard, not a gap.
+
+### 5.5 The one error
+
+```
+ERROR: synthesize: Could not parse response content as the length limit was reached -
+CompletionUsage(completion_tokens=8246, prompt_tokens=152553, total_tokens=160799, ...)
+```
+`evidence/w28_set100_verbose.log:593`
+
+The answer was composed by a language model, and the answer was longer than the model's output cap, so **the whole prompt was lost**. This is an architectural, not a vocabulary, failure — see §9.4.
+
+**The argument this makes for one design choice.** A long list of suppliers × sites × terms needs a long answer, and an LLM-composed answer runs into the output cap and loses the whole prompt. In the companion PoC (new-spire) synthesis is **local** — an `answer_template` renders from computed facts — so it can produce a 10,000-row answer without spending a single output token and **cannot fail this way**. On these three sets spire's error rate would be **0** with local synthesis, and nothing about the answers would be less honest. That is also why spire's synthesizer is the largest stage after the tools (**19,194 lines, 3,809 of them prompt text**, §4.1): every answer shape has its own prompt. Local deterministic synthesis is cheaper and unbounded-output-robust — it should be kept in any version of the framework.
+
+### 5.6 Context cost per prompt
+
+| Measure | Value |
+|---|---:|
+| parse calls (one per prompt) | 72 |
+| mean input tokens per parse call | **85,849** |
+| total input tokens for 72 prompts | **6,181,103** |
+| cache hit rate (sample, set 98 block 1) | 99.6% |
+
+The parse step sends ~86k tokens per prompt because the module rule books are prose (§4.1: 1.1 MB of `.sysprompt`). Cost is mitigated by caching; **correctness is not** — a prose rule book is the mechanism that produced the 19 repairs (G7).
+
+### 5.7 What each refusal reason really is (the diagnostic)
+
+This is the key table of the whole document. **Read the refusal reasons — not one of the 31 is "the pod does not have this column."** Every one is of the form *"this operation, or this cross-entity statement, is not declared"*.
+
+| Reason on the report | What it really is | Family |
+|---|---|---|
+| "no aggregation op" (×8) | the aggregation **operator** is not declared for that shape | A |
+| "filter belongs to another entity" (×9) | a **path** from Supplier/PO to Invoice is not declared (one FK hop, computable) | B |
+| "needs grouped total", "needs grouping by period" | `group by` + `sum` is not a general operator — it is a **whitelist of aggregation tools** | A |
+| "average time from creation to approval" | a **derived metric** (a duration between two dates), not a column | A |
+| "GLBalance is single-combination" | a **data path**, not schema | §8.2 |
+| "BankTransaction not a valid include on Payment" | **no FK exists** — an honest refusal | D / §8.2 |
+| "vocabulary has no join" | the **join graph** does not cover that pair | D |
+| "Invoice cannot be filtered by 'approval_status' — it is a AbsenceEntry filter" | the capability exists; its **ownership is mis-declared** (§5.4) | B, by data |
+
+**So the schema was never the bottleneck.** The system was given everything, and still refuses — because what a question needs is not just a column, it needs **an operator and a metric definition**. A schema says `InvoiceAmount` exists. It cannot say that *outstanding* = `sum(InvoiceAmount − AmountPaid)` where `PaidStatus in (Unpaid, Partially paid)`, or that an *aging bucket* is a bucketed metric with declared boundaries on a declared date field.
+
+And the three biggest families are **not module-specific at all** — the same operators in every module:
+
+- **aggregation** — 14 refusals across Advanced Collections, Payables and General Ledger
+- **cross-entity filter** — 10 refusals; one FK hop answers most of them mechanically
+- **comparison** — 3 refusals; a declared pair of metrics plus a join key
+
+### 5.8 Reading the number honestly — and which refusals should STAY refused
+
+**This is the real test.** Earlier in the engagement the companion PoC (new-spire) reported "8 of 9 prompts work". That number is **not comparable to this report**: those 9 were hand-built, one skill each — the answers were already known when the code was written. **These 72 were written without looking at the implementation, and the honest answer rate is 56% (40/72).**
+
+That is why these 72 (plus any next unseen set) are the proposed **benchmark harness**: the number to beat is **40/72**, and the target is *"all but the 2 honest refusals and the 1 guard case"* (see below).
+
+**Two refusals should stay refused.** Treating "100% answered" as the goal would push the system into inventing a link that does not exist:
+
+| Prompt | Why refusing is correct |
+|---|---|
+| set 98 #12 — dunning letters report | a BI Publisher report **layout**, not a record query |
+| set 100 #11 — payments vs bank statement transactions | **no FK** joins `payablesPayments` to `cashExternalTransactions` (G24) — any "match" is a heuristic and must be labelled as one |
+
+**A third is a guard, not a gap.** Set 100 #2 (*"which purchase orders have been invoiced but not fully billed?"*) was refused `missing_identifier` — **a guard demanded an identifier from a question that asked for a filtered list.** The question is answerable; the fix is a guard-policy change.
+
+**On ambiguity — a clarifying question is the right answer, and the system has no such outcome.** Where a prompt genuinely does not say which record is meant, the ideal is to ask back rather than refuse. Today `src/spire/nl_parser/result.py` carries refusals, not questions; a `clarify` outcome alongside `refuse` is a small addition worth making with the data work.
+
+**Caveats to keep in the record:**
+
+1. **There are always more families.** 98–100 is a small sample; the 10 seam families of `HUNTING_PLAN.md` §12 still stand, and a new module will bring new seams.
+2. **Metrics are where correctness lives, and mistakes there are expensive.** "Aging bucket" must say *which date* and *which boundaries*; "early payment %" must define *early*. Those definitions must be **declared and cited**, or the model will invent one and be confidently wrong.
+3. **"100% answered" is the wrong target** — see the three refusals above.
+
+---
+
+## 6. Evidence 2 — the 410-prompt fix round (Window 27, 2026-12-30)
+
+**Source:** `docs/fusion_applications/gaps/CLOSE-OUT_REPORT_2026-12-30.md`, log `evidence/w27_all_44_92.log`.
+
+| Measure | Value |
+|---|---:|
+| Prompts | 410 |
+| Answer / refusal / timeout / error | **348 / 61 / 1 / 0** |
+| Matched its own `# Predict:` line | 402 of 410 |
+| Gaps closed (groups A–G) | 49 |
+| Guard tests added | 361 |
+| Refusals that are **defect-shaped** (the entity already declares a filter for the same condition) | **24 of 61** |
+
+**24 defect-shaped refusals — six shapes:**
+
+| Shape | Blocks | What the entity declares instead |
+|---|---:|---|
+| `PurchaseOrder` filtered by `by_supplier_name` | **12** | `PurchaseOrder` declares `supplier` — no step maps the two |
+| `Supplier` asked for the status of a named supplier | 5 | a column request read as a filter |
+| "carriers for shipment 21" | 3 | `Delivery` declares `Carrier`, `Shipment` |
+| `StandardReceipt` period | 1 | declares `created_since` / `created_before` |
+| router sent it to the wrong entity | 1 | `Invoice` declares `by_supplier_number` |
+| `Job` with a status | 1 | `Job` declares `active_only` |
+
+Read that first row again: **12 of the 24 are one alias (`by_supplier_name` → `supplier`) that nothing maps.** That is not a missing capability. It is a **name-resolution table that was never written.**
+
+### 6.3 Stability — the decision is not repeatable (G50–G54)
+
+`scripts/stability_check.py` parses one prompt three times in cold subprocesses (LLM caches disabled):
+
+| Pass | Stable | DIFF |
+|---|---:|---:|
+| 1 (13 BIP prompts) | 9/13 | blocks 6, 10, 12, 13 |
+| 2 (same 13) | **8/13** | blocks 1, 6, 10, 12, 13 |
+
+| Gap | What moved |
+|---|---|
+| G50 | `outcome`: refusal `unsupported_operation` ↔ an intent |
+| G51 | `refusal.offending_entity`: `""` ↔ `"Invoice"` |
+| G52 | `intent.fields` (`PeriodActivity` on one parse only); `by_period` `Sep-26` ↔ `09-26` |
+| G53 | `modules`: `['generalledger']` ↔ `['budgetarycontrol','generalledger']` |
+| G54 | `outcome`: intent (`GLJournalBatch`) ↔ refusal (`unsupported_filter`, `unposted`) |
+
+Files (all under `docs/fusion_applications/gaps/`):
+`G50_ap_invoice_aging_outcome_flips.md`, `G51_bip_report_refusal_entity_flips.md`,
+`G52_gl_trial_balance_fields_flip.md`, `G53_gl_actual_vs_budget_modules_flip.md`,
+`G54_unposted_journals_outcome_flips.md`.
+
+Consequence for the design: **any fix that depends on the model making the same choice twice is not a fix.** Whatever decision a table can make must be made by the table (§9.6).
+
+---
+
+## 7. Root cause
+
+### 7.1 One capability is declared in seven places
+
+| # | Representation | What is typed by hand | Path |
+|---|---|---|---|
+| R1 | Corpus | scraped Oracle books | `docs/fusion_applications/dossiers/financials/{tables,views,rest_resources}.json`; `pod_columns.csv` |
+| R2 | Knowledge graph | entities, filters, fields, edges, patterns, vocabulary | `scripts/sql/kg_schema.sql`; `scripts/sql/modules/financials/payables*.sql` |
+| R3 | Tools | 253 hand-written functions: `_PROJECTED_FIELDS`, `OVERFETCH_LIMIT`, pod quirks in docstrings, keyword maps | `src/spire/mcp_server/server.py`; `src/spire/mcp_server/tools/*.py` (114 files) |
+| R4 | Parser | 143 prose `.sysprompt` files (1.1 MB) + 19 repairs + 76 regexes | `src/spire/nl_parser/context/**`; `src/spire/nl_parser/parser.py`; `repair_catalogue.py` |
+| R5 | Planner | hardcoded registries | `src/spire/planner/registries.py` (`_AGGREGATION_TOOLS`, `_COMPARISON_TOOLS`, `_SCOPE_FILTER_TO_PARAM`, `_LIMIT_CAPABLE_TOOLS`…) |
+| R6 | Synthesizer | 19,194 lines, 3,809 of them answer prompts | `src/spire/synthesizer/` |
+| R7 | Test corpora | 410 prompts, `# Predict:` lines, SQL truth | `prompts/financials/` |
+
+A prompt is answerable iff **all seven** carry its words. The word is dropped by whichever one is behind; the refusal then names *that* seam — which is why the fixes never converge. The tool docstring for invoices illustrates R3 exactly (`src/spire/mcp_server/tools/invoices.py`):
+
+> *"Fusion REST's q= parameter on /invoices does not reliably AND-combine clauses on this pod… send the most selective single clause via q=, filter remaining clauses in Python."*
+
+That is real, hard-won **pod knowledge**, and it lives in a docstring, in one file, in a form only a human can read.
+
+### 7.2 The ten seam families (already recorded)
+
+`docs/fusion_applications/gaps/HUNTING_PLAN.md` §12 lists PF-1 … PF-10: collision, off-keyword dimension, cross-entity, capped total, include/edge, date window, KG↔tool mismatch, false disclosure, crash/timeout, process/stability. Gaps G1–G68 distribute across them. The document's own sentence is the honest summary: *"A family that was never probed is not clean — it is unknown."*
+
+### 7.3 The layer that is missing
+
+| Layer | Exists? | Where |
+|---|---|---|
+| **Schema** — what exists | ✅ complete | corpus + KG |
+| **Vocabulary** — words → identifiers | ⚠️ partial: `field_synonym` / `entity_synonym` exist in `kg_vocabulary` (`scripts/sql/kg_schema.sql`), but a 12-block alias like `by_supplier_name → supplier` was never mapped (§6.2) | R2, R4 |
+| **Paths** — how two entities connect | ⚠️ partial: edges + 3 hand-written compose recipes (`payables_compose.sql`), not a general graph | R2 |
+| **Operators** — sum, avg, count, group by, bucket, ratio, trend, compare | ❌ **a whitelist of aggregation tools, not an operator set** | R5 (`_AGGREGATION_TOOLS`) |
+| **Metrics** — "outstanding", "overdue", "aging", "spend" | ❌ **none declared**; each query shape is its own tool | R3, R5 |
+
+**Family A (14 refusals) is the missing operator + metric layer. Family B (10) is the missing path resolution. Together 77% of the failures.**
+
+---
+
+## 8. What is solvable and what is not
+
+### 8.1 Solvable — family by family, with the closing declaration
+
+| Family | Refusals | Closed by | Generated or curated | Est. closable | Confidence |
+|---|---:|---|---|---:|---|
+| **A. Operation not declared** | 14 | an **operator set** (`sum`, `avg`, `count`, `group_by`, `rank`, `ratio`, `period_over_period`, `derived_duration`, `bucket`) + a **metric catalogue** | operators curated **once, cross-module**; metrics curated per concept | **12–14** | high for sum/avg/count/group-by (9); medium for bucket / ratio / trend (5 — need declared business definitions) |
+| **B. Filter owned by another entity** | 10 | a **generated path graph** (FKs + child paths + probe constraints) + rule "a filter declared on a reachable sibling is planned as a traversal"; and a **name-resolution table** for aliases (`by_supplier_name → supplier`) | **generated**; aliases curated (small); curated entirely for **negation/absence** ("suppliers *with no* invoices") | **9–10** | high — 12 blocks in §6.2 prove one alias alone fixes 12 |
+| **D. Comparison / join** | 3 | a declared **comparison operator** (metric A vs metric B on join key) + the join graph | curated pair + generated key | **1–2** | medium — `invoice vs GL` needs the `invoiceLines` basis; `balances vs payment terms` needs a declared pairing; **payments vs bank is not closable** (§8.2) |
+| **C. Root / vocabulary** | 3 | record-type vocabulary (incl. cross-module types like `Delivery`) + root-choice repair | generated + curated aliases | **2–3** | medium — one of the three (`missing_identifier` guard) is a guard-policy change, not data |
+| **E. Out of scope** | 1 | — | — | **0** | BI Publisher report layout; refusing is correct |
+| **Error (synthesis length)** | 1 | **local deterministic synthesis** (no model output for the answer body) | code | **1** | high — the answer is already assembled from data |
+| **Total** | **32** | | | **26–30** | |
+
+**Projected benchmark on the same 72 prompts: 40 answered today → 66–70 (92%–97%). Conservative case 67/72 (93%).** These are estimates, and §13 says what would falsify them. A more optimistic reading of the same table reaches **28–30 of 31** closable (it assumes the include/edge case and the guard case close too); this document uses the conservative band **26–30**.
+
+### 8.2 Not solvable — and the boundary is in the data, not the design
+
+| Limit | Proof | What the system must do instead |
+|---|---|---|
+| **No link exists**: AP payments ↔ bank statement transactions | G24; `payablesPayments` has no FK to `cashExternalTransactions` (measured on dev37) | refuse, or offer a **declared heuristic** (amount ± N days) and label it a heuristic |
+| **Data path not exposed**: AP liability balances by GL account need `invoiceDistributions`, reachable only through the invoice line's `links[0].href` (an opaque id) | G23/G47 family: `docs/fusion_applications/gaps/G23_gl_journal_entities_have_no_edges.md`, `docs/fusion_applications/gaps/G47_sweep_tail_slow_reads_over_the_paging_ceiling.md` | disclose the path limitation; do not approximate |
+| **Per-invoice GL journal detail** is not in the Financials REST API | invoice-vs-GL comparison has only `invoiceLines.LineAmount` as the basis | state the basis in the answer |
+| **A total over a capped scan** is a sample, not the population | G17, G28, G33, G49 | label it ("counted over the first 2,000 of 8,047") or scan fully and accept the time |
+| **Business definitions** cannot be inferred — "aging", "overdue", "early payment" | no declaration exists; two reasonable definitions give two answers | **declare** them (an SME signs), or refuse |
+| **Stability of a model-chosen decision** | 5 of 13 flipped at temperature 0 | decisions must come from tables; the model resolves, it does not decide |
+| **Report layouts** (BI Publisher, dunning letters) | by design a layout, not a record query | refuse and name it out of scope |
+
+**This is the answer to "why do you think some are not possible".** A schema describes *what is*; it can never describe *what is not there*. Genericity does not create a foreign key, does not publish an API, and cannot choose a business definition. The design's job is to close everything the data allows and to make the boundary **explicit and named** — which is a better answer than the current general-purpose refusal.
+
+### 8.3 My judgement
+
+1. The refusal rate is **structural**, not residual. It has stayed near half of unseen prompts through a 49-gap round; the missing layer is plainly visible in the failure taxonomy (A+B = 77%).
+2. The cheapest high-confidence win is **B** — a generated path graph plus an alias table. The evidence is unusually good: 12 of 24 defect-shaped refusals in the 410-set and 10 of 31 here are the same mechanism.
+3. The highest-value win is **A** — an operator + metric catalogue, because those questions ("total outstanding", "monthly trend", "average invoice value") are what a finance user actually asks.
+4. The two designs already in this repo are **complementary**: spire has the architecture (deterministic planner, guard discipline); new-spire has the plumbing (4 generic tools, generated catalogue, declared fan-out). The plan below keeps spire's architecture and adopts the plumbing (§9).
+
+### 8.4 The probe — the claim tested on the 24 family-A/B refusals
+
+**Done 2026-12-31** — `docs/design/PROBE_HOLISTIC_QUERIES.md`, script
+`scripts/probe_holistic_queries.py`, machine-readable result
+`docs/design/probe_holistic_results.json`.
+
+Each of the 24 family-A/B refusals was written as an ordinary predicate /
+aggregation over the **generated** schema (no new code) and the predicate was
+run against the live dev37 pod.
+
+| Verdict | Probes | Meaning |
+|---|---:|---|
+| **expressible** | **14** | an operator over attributes the generated schema already holds |
+| **curated** | 5 | needs one declared metric (definition + date field, signed once) |
+| **path** | 4 | needs a join path generated from FKs / child collections |
+| **blocked** | 1 | a data path the REST API does not expose (`invoiceDistributions`, opaque href) |
+
+**23 of 24 reachable; 13 predicates compiled (HTTP 200) with 6–42,693 rows.**
+The three findings that change the plan:
+
+1. **`;` is a working AND** across different fields (verified 5×); `and`/`AND`
+   returns 0 rows; `,` is ignored; a date in a compound must use `;`.
+   Same-field double clauses (`x<>'A';x<>'B'`) do **not** conjunct — the second
+   overrides. Record these as declared pod behaviour facts.
+2. **The value vocabulary must be measured.** `ApprovalStatus` has 4 values on
+   the pod (`Not required` 42,693 · `Required` 4,943 · `Manually approved` 122 ·
+   `Rejected` 6) and spire's KG knows one of them as a name (`pending`).
+   `PaidStatus` 3, `ValidationStatus` 3, `AccountingStatus` 2, `InvoiceStatus` 2.
+3. **The generated schema must come from the pod's row shape, not only the
+   OpenAPI spec**: `invoices` is 100 attributes on the pod vs 93 in the
+   catalogue — `DueDate`, `InvoiceStatus`, `InvoiceStatusCode`, `Exception`,
+   `ExceptionCode`, `DocumentName`, `StreamDefinitionCode` are missing, and
+   `DueDate` is what an aging bucket needs. Six probes also touch a column the
+   catalogue flags not queryable; on the pod `receivablesInvoices.DueDate`
+   is *returned* but `q=` returns **HTTP 400 "not queriable"** — those must be
+   fetched and filtered client-side (with the scan disclosed).
+
+---
+
+## 9. Proposed design — five layers, two generated, two curated, one engine
+
+### 9.1 The layers
+
+| Layer | Contents | Size | Source | Maintenance |
+|---|---|---:|---|---|
+| **L1 Schema** | resources, attributes, types, child paths, FKs, filterable / sortable, page cap, **pod quirks** (single `q=` clause; client-side date bound; `ReceivedAmount` always 0; data-security zeros) | 519 resources, 11,547 attributes (Financials+Procurement OpenAPI); 203 Payables objects, 11,503 columns | **generated** from corpus + one probe per resource | script |
+| **L2 Vocabulary** | per-resource **field synonyms** (`vendor` → `Supplier`), value vocabularies (`closed` → the inactive set), record-type resolution | a few hundred rows | generated (LOVs) + curated aliases | small |
+| **L3 Path graph** | which entity reaches which, via which key; cross-entity filter traversal; declared join keys across module/application boundaries | from 283 Payables FKs + child paths + `pod_probe_constraints` | **generated** | script |
+| **L4 Operators** | `filter`, `list`, `count`, `sum`, `avg`, `min/max`, `group_by`, `rank(top n)`, `ratio`, `period_over_period`, `derived_duration`, `bucket`, `compare(a,b,key)`, `having` | **~15 operators for all modules** | **curated once** | human, rarely |
+| **L5 Metrics** | "outstanding", "overdue", "aging bucket", "spend", "early payment %" — each a definition on an entity and a date field | ~20–40 for Payables+AR | **curated once per concept** | human, SME-signed |
+
+### 9.2 Generate vs curate — the rule
+
+> **If it is in the corpus or measurable on the pod, generate it. If it is a business decision, declare it once and cite it.**
+
+Everything mechanical (L1, L3) is too large for a human and too error-prone to hand-edit: 11,547 attributes will never be curated. Everything semantic (L4, L5) is small and must be owned: `aging bucket` is not derivable from `AP_INVOICES_ALL` — it is a policy, and it needs a definition, a date field and a signature.
+
+**Three of the five layers are shared by every module and every Fusion application.** L1 and L3 are generated from the corpus; L4 is a fixed operator set; only L5 (metrics) and a few L2 aliases are added per module. **Neither the operator catalogue nor the path graph is 31 separate prompt fixes** — they are one generated graph plus one operator set plus a small metric set, serving every module.
+
+### 9.3 The pipeline after the change
+
+```
+prompt
+  │
+  ▼  resolve          words → identifiers from L2 vocabulary + L5 metric names (tables decide;
+  │                   the model only chooses among declared options, never invents one)
+  ▼  compose          build a query tree from L4 operators:  filter → group_by → sum → rank
+  │                   every identifier validated against L1 / L3 before anything runs
+  ▼  plan             deterministic: query tree → ordered steps (reuse spire's planner + KG)
+  ▼  execute          existing MCP surface (query_resource, finder, path, fan-out, adaptive chunk)
+  ▼  compute          local arithmetic (never an LLM)
+  ▼  answer           local template (never an LLM for numbers/lists)  ← removes the 8,246-token error
+  │                   if the prompt needs an undeclared operator/metric → refusal naming the one row
+```
+
+### 9.4 Changes to spire's stages — surgical
+
+| Stage | Change | Why |
+|---|---|---|
+| `nl_parser` | replace the 1.1 MB prose rule book with a **schema-constrained choice** over L1–L5 identifiers | §5.6 cost; G7 repair growth; G50–G54 instability |
+| `repair_catalogue` | retire repairs into the **alias table** (L2); the catalogue already exists to do this (`G7` §Fix) | the 19 repairs shrink to data |
+| `planner` | **keep** `generate_plan` deterministic; let it compile a query tree instead of matching a tool registry | keeps the §A5.2 guarantee |
+| `mcp_server` | keep the 253 tools; add **one generic `query_resource`** as the default path; tools remain as curated overrides | new-spire proved the generic tool costs ~250 lines and handles 519 resources |
+| `synthesizer` | move numbers and lists to **local templates**; keep prose only where a sentence is genuinely needed | the set-100 #15 error is impossible locally |
+| `KG` | become a **build artefact** of L1–L3 + the curated L4/L5 rows | spire's own assessment §A3 item 3 |
+
+### 9.5 A refusal becomes a named data gap
+
+Today: `unsupported_operation` — *"no aggregation op covers AP outstanding totals"*.
+After: **"No metric `outstanding` is declared on `Invoice`. Add: `outstanding = sum(InvoiceAmount − AmountPaid) where PaidStatus in (Unpaid, Partially paid)`. Nearest declared: `invoice_total`."**
+
+Second example — set 98 #11 (*"customer balances across four aging buckets"*): **"No metric `aging_bucket` is declared on `Invoice`. Add: `aging_bucket = bucket(DueDate, [30, 60, 90, ∞])`. Sign-off needed: the date field (`DueDate` vs `InvoiceDate`) and the boundaries."**
+
+The refusal is then a **one-row work item**, not a code investigation — which is exactly the sponsor's complaint 2 answered structurally rather than by effort. A refusal stops being *"the system can't do this"* and becomes *"this metric is not declared yet — here is the one row to add."*
+
+### 9.6 The determinism boundary
+
+| Decision | Who decides |
+|---|---|
+| Which resource, column, operator, metric, path | **the tables** (L1–L5) |
+| Which of several declared synonyms applies | the tables (first match by declared priority); if still ambiguous → the answer **states which it chose** |
+| Free-form phrase that matches no declared term | the model — and the **first decision is cached as a table row**, so the second run is identical |
+
+This is the direct answer to G50–G54: a decision that can be tabled is tabled; the model is never asked the same question twice.
+
+---
+
+## 10. Alternatives considered and rejected
+
+| Alternative | Why rejected | Evidence |
+|---|---|---|
+| **Keep fixing per-prompt** | 49 gaps closed → 5 new ones found in the same round's last measurement | §6 |
+| **Skill per prompt** (the new-spire PoC) | same shape as spire, smaller: 9 hand-built skills; a 56% answer rate on unseen prompts is the real number | §5, §8.1 |
+| **LLM writes the plan freely** | rejected in spire's own assessment §A5.2; measured flips 5/13 at temperature 0 | `docs/design/ARCHITECTURE.md` §A5 |
+| **Rebuild everything in new-spire** | throws away 277 test files, the guard corpora, the hallucination guard, 361 guard tests | §4.1, §4.3 |
+| **Hand-curate the whole schema** | 11,547 attributes cannot be curated; must be generated | §9.2 |
+| **Route everything to SQL** | violates the standing no-SQL-at-runtime rule; SQL is investigation-only | `docs/design/ARCHITECTURE.md` §A2 |
+
+---
+
+## 11. The 72-prompt mapping table
+
+Legend — **Outcome**: `A` = answered, otherwise the refusal flavour. **Family**: as §5.3. **Closer**: the declaration that would close it (`OP` operator, `MET` metric, `PATH` join path, `ALIAS` vocabulary/alias, `NULL` data path, — none needed).
+
+### Set 98 — Advanced Collections (21 prompts, 17 answered, 4 refused)
+
+| # | Prompt | Outcome | Family | Closer |
+|---:|---|---|---|---|
+| 1 | can you provide an overview of all collection strategies? | A | — | — |
+| 2 | Show me the details of collection strategy 100000549839182. | A | — | — |
+| 3 | Can you summarize the collection strategies based on their current status? | A | — | — |
+| 4 | Are there any collection strategies currently on hold? | A | — | — |
+| 5 | Which collection strategies belong to the US1 Business Unit? | A | — | — |
+| 6 | Can you identify collection strategies that have incomplete customer account information? | A | — | — |
+| 7 | Which collection strategies are currently active? | A | — | — |
+| 8 | Can you find collection strategies created during 2024? | A | — | — |
+| 9 | Show me the collection strategies associated with customer account 59300. | A | — | — |
+| 10 | Can you find the collection strategies assigned to Williams Gym? | A | — | — |
+| 11 | Can you generate a report showing customer balances across four aging buckets? | `unsupported_operation` | A | MET `aging_bucket` + OP `bucket` |
+| 12 | Can you provide the dunning letters report for customer collections? | `unknown_entity` | E | none — BI Publisher layout, out of scope |
+| 13 | Can you show the delivery details for customer payment promise confirmations? | `unparseable` | C | ALIAS record-type (`Delivery` is a cross-module entity) |
+| 14 | Can you provide an aging analysis using a common currency? | `unsupported_operation` | A | MET `aging_bucket` + OP `bucket` + currency conversion (declared) |
+| 15 | Can you provide an overview of the available collections data points? | A | — | — |
+| 16 | Show me the details of collections data point 20010. | A | — | — |
+| 17 | Can you summarize collections data points by category? | A | — | — |
+| 18 | Which collections data points can be used for scoring? | A | — | — |
+| 19 | Can you identify collections data points with missing descriptions | A | — | — |
+| 20 | Show me the data points categorized under Financial Data. | A | — | — |
+| 21 | Which collections data points use the Number data type? | A | — | — |
+
+### Set 99 — Payables (33 prompts, 18 answered, 15 refused)
+
+| # | Prompt | Outcome | Family | Closer |
+|---:|---|---|---|---|
+| 1 | What is the total outstanding liability in Accounts Payable? | `unsupported_operation` | A | MET `outstanding` + OP `sum` |
+| 2 | Which suppliers account for the largest share of outstanding payables? | A | — | — |
+| 3 | What is the total value of invoices awaiting approval? | A | — | — |
+| 4 | How much of the current AP liability is due in the next 7 days? | A | — | — |
+| 5 | How much of the current AP liability is due in the next 60 days? | A | — | — |
+| 6 | Which suppliers have the highest average invoice values? | `unsupported_operation` | A | OP `avg` + `rank` |
+| 7 | What is the average time taken to process an invoice from creation to approval? | `unsupported_operation` | A | OP `derived_duration` + `avg` |
+| 8 | Which invoices have been approved but are not yet paid? | `unsupported_filter` | B | ALIAS ownership (`approval_status` → Invoice) |
+| 9 | What is the total value of invoices rejected during approval? | `unsupported_filter` | B + A | ALIAS ownership + OP `sum` |
+| 10 | Which suppliers have experienced the highest increase in invoice value compared with the previous period? | `unsupported_operation` | A | OP `period_over_period` + `rank` |
+| 11 | What percentage of invoices were paid before their due dates? | `unsupported_operation` | A | MET `paid_before_due_rate` + OP `ratio` |
+| 12 | Which payment terms are associated with the highest outstanding liabilities? | `unsupported_operation` | A | MET `outstanding` + OP `group_by` + `rank` |
+| 13 | What is the monthly trend in invoice processing volume? | `unsupported_operation` | A | OP `group_by` (period) |
+| 14 | Which suppliers have invoices pending for an unusually long time? | `unsupported_filter` | B | PATH Supplier → Invoice (`pending`, `older_than_n_months`) |
+| 15 | What is the distribution of AP liabilities across different currencies? | `unsupported_filter` | A | OP `group_by` (currency) — a group request was routed as a filter |
+| 16 | Which invoices have been partially paid, and what balances remain? | A | — | — |
+| 17 | What is the total value of invoices that have not yet entered the approval process? | `unsupported_filter` | B + A | ALIAS ownership + OP `sum` |
+| 18 | Which suppliers have the highest number of invoices awaiting payment? | `unsupported_operation` | A | OP `count` + `group_by` + `rank` |
+| 19 | Show invoice number, invoice date, invoice amount, currency code, and invoice description for all AP invoices. | A | — | — |
+| 20 | Retrieve invoice number, supplier name, supplier number, business unit, and invoice date for invoices created during the current accounting year. | `unsupported_operation` | C | root choice (invoice-rooted, not supplier-rooted) |
+| 21 | Show invoice number, invoice amount, amount paid, and remaining balance for partially paid invoices. | A | — | — |
+| 22 | Display invoice number, supplier name, invoice date, due date, and days overdue for outstanding invoices. | `unsupported_filter` | B | PATH Supplier → Invoice (`unpaid`) |
+| 23 | Show invoice number, approval status, approver name, approval date, and rejection reason for invoices processed through approval. | A | — | — |
+| 24 | Retrieve invoice number, purchase order number, supplier name, invoice amount, and matched amount for PO-matched invoices. | A | — | — |
+| 25 | Show invoice number, invoice line number, line description, quantity, unit price, and line amount. | A | — | — |
+| 26 | Display invoice number, distribution line number, distribution amount, code combination ID, and accounting date. | A | — | — |
+| 27 | Retrieve payment number, payment date, payment amount, currency, payment method, and supplier name. | A | — | — |
+| 28 | Show invoice number, tax classification code, tax rate, taxable amount, and tax amount for AP invoices. | A | — | — |
+| 29 | Display invoice number, business unit, ledger, accounting date, accounting status, and accounted amount. | A | — | — |
+| 30 | Show supplier name, invoice number, invoice date, payment terms, due date, and payment status for supplier invoices. | A | — | — |
+| 31 | Retrieve invoice number, hold name, hold reason, hold date, release date, and hold status for invoices with holds. | A | — | — |
+| 32 | Show invoice number, supplier number, invoice currency, invoice amount, and exchange rate for foreign-currency invoices. | A | — | — |
+| 33 | Display invoice number, invoice date, creation date, created by, last updated date, and last updated by for AP invoices. | A | — | — |
+
+### Set 100 — cross-module AP (18 prompts, 5 answered, 12 refused, 1 error)
+
+| # | Prompt | Outcome | Family | Closer |
+|---:|---|---|---|---|
+| 1 | Compare purchase order amounts with corresponding supplier invoice amounts and identify differences. | A | — | — |
+| 2 | Which purchase orders have been invoiced but have not yet been fully billed? | `missing_identifier` | C | guard policy (a filtered list needs no identifier) |
+| 3 | Show supplier invoices along with their associated purchase order numbers, PO amounts, and receipt amounts. | A | — | — |
+| 4 | Identify invoices where the invoiced quantity exceeds the quantity received against the purchase order. | `unsupported_filter` | B | PATH Invoice → PurchaseOrder (`received_less_than_ordered`) |
+| 5 | Which purchase orders have received goods or services but have no corresponding supplier invoice? | `unsupported_filter` | B | PATH PurchaseOrder → Invoice, with OP `absence` |
+| 6 | Compare AP invoice amounts with their corresponding accounted amounts in General Ledger. | `unsupported_operation` | D | OP `compare` on `invoiceLines.LineAmount` (declare the basis) |
+| 7 | Show supplier invoices with their accounting period, ledger name, account combination, and accounting status. | A | — | — |
+| 8 | Identify AP invoices that have been validated but are not yet transferred to General Ledger. | `unsupported_filter` | B | ALIAS ownership (`status` → Invoice, declared correctly) |
+| 9 | Summarize AP liability balances by General Ledger liability account. | `unsupported_operation` | A + data path | MET `liability` + OP `group_by`; **liability side lives on `invoiceDistributions` behind an opaque href** (§8.2) |
+| 10 | Which accounting periods contain AP invoices that have not been fully accounted? | `unsupported_operation` | A | OP `group_by` (accounting period) |
+| 11 | Compare AP payments with corresponding bank statement transactions and identify unmatched payments. | `unsupported_operation` | D | **NOT closable** — no FK payments ↔ bank transactions (G24); heuristic only |
+| 12 | Show supplier payments with payment dates, bank account details, reconciliation status, and payment amounts. | A | — | — |
+| 13 | Which AP payments have been issued but are not yet reconciled with bank statements? | A | — | — |
+| 14 | Summarize outstanding AP payments by payment bank account and currency. | `unsupported_operation` | A | OP `group_by` (two dimensions) + `sum` |
+| 15 | Identify suppliers with outstanding invoices and show their supplier-site information and payment terms. | **ERROR** | — | local synthesis (no model output for the answer body) |
+| 16 | Show AP invoices associated with suppliers whose payment sites are inactive. | `unsupported_filter` | B | PATH Supplier → `sites` child → Invoice, with a site-status predicate |
+| 17 | Compare supplier-level outstanding balances with supplier payment terms. | `unsupported_operation` | D | OP `compare` + a declared metric pair (uncertain) |
+| 18 | Which suppliers have multiple active payment sites associated with AP transactions? | `unsupported_filter` | B | PATH + OP `having` (count > 1) |
+
+### Family totals
+
+| Family | Count | Closable |
+|---|---:|---|
+| A — operation / metric not declared | 14 | 12–14 |
+| B — filter owned by another entity | 10 | 9–10 |
+| D — comparison / join | 3 | 1–2 |
+| C — root / vocabulary | 3 | 2–3 |
+| E — out of scope | 1 | 0 |
+| **Refusals** | **31** | **26–30** |
+| Error — synthesis length | 1 | 1 |
+| **Projected answer rate** | **40/72 today** | **66–71 / 72 (92–99%)** |
+
+---
+
+## 12. Phased plan, effort, definition of done
+
+| Phase | Work | Deliverable | Effort | Gate to next |
+|---|---|---|---|---|
+| **0** | Freeze the benchmark: the 72 prompts + the scoring script + SQL truth where supplied. Then **prove the model on paper** against these exact 72 — a table `prompt × family × declaration needed × closable?` — before one line of code | the 72 prompts scored reproducibly; a baseline number (40/72); the on-paper proof that ~10–15 curated declarations close ~26–30 of the 31 refusals | 2–3 days | baseline reproducible by someone else; the on-paper table checked by the Sr PE |
+| **1** | **L1 + L2** for Payables, generated from the corpus | one generated Payables pack: resources, attributes, FKs, child paths, filterable/sortable, quirks, synonyms | ~1 window | pack covers the 11,503 columns with 0 hand-typed rows |
+| **2** | **L3 path graph** + the alias table (§6.2's `by_supplier_name`) | generated paths; curated aliases | ~1 window | the 10 family-B prompts plan without new code |
+| **3** | **L4 operators + L5 metrics** (the curated core) | ~15 operators, ~20–30 metrics, each cited | ~1–2 windows | the 14 family-A prompts plan without new code |
+| **4** | **Compile + validate**: query tree → steps; refusal names the missing row; local answer templates | the new plan path, behind a flag | ~1–2 windows | flag-on ≥ 66/72; flag-off unchanged |
+| **5** | **Swap and measure**: run 98–100 + the 410-set | comparison table, drift check, stability contract 13/13 | 1 window | ≥ 66/72, 0 wrong answers, no regression on the 410 |
+| **6** | **Roll out**: regenerate the pack for Receivables, GL, Payments, then a second application | same builder, no new code | per module | one prompt per module answers with no new code |
+
+**Definition of done, in numbers**
+
+| Criterion | Target |
+|---|---|
+| The 72 unseen prompts | **≥ 66 answered (92%)**, **0 wrong answers** |
+| Remaining refusals | each named: an out-of-scope layout, a missing pod link, or a specific declaration to add |
+| The 410-prompt regression set | no answer that was correct becomes wrong |
+| Stability contract (13 BIP prompts × 3 cold parses) | **13/13 stable** (today 8/13) |
+| Adding a capability | **one declaration**, not seven edits |
+| Answer length error | **0** (local synthesis) |
+
+**How success is measured and who signs.** The 72-prompt scoreboard is the headline; every refusal is classified with a named closer; every metric in L5 carries the definition and the date field it uses, signed by the sponsor (or an SME).
+
+---
+
+## 13. Risks and falsification
+
+| Risk | Likelihood | Mitigation / falsifier |
+|---|---|---|
+| **Metrics get the business definition wrong** — "aging", "overdue", "early" | **high** | every metric is a declared row with a definition and a date field; SME sign-off; the answer cites the definition it used |
+| **The taxonomy is incomplete** — new families appear | high | Phase 5 re-runs the 410-set; the family register is part of the deliverable; a prompt that fits no family becomes a new family, not a code patch |
+| **Non-determinism returns** | medium | decisions come from tables; ambiguous words state the chosen column; first free-form decision cached as a row |
+| **Wrong schema joins** — a path that looks plausible but is not | medium | paths generated from FKs + verified against the pod (`pod_probe_constraints.sql`); unknown paths refused, not guessed |
+| **Effort underestimated** (pack + catalogues bigger than expected) | medium | Phase 1's gate is measurable (0 hand-typed rows); if the generator needs >2 windows, stop and re-plan |
+| **Regression in the existing 410 prompts** | medium | do not change the answer path without the flag; the 410-set is the gate |
+| **Over-claiming** ("any prompt works") | — | the honest claim: **any prompt whose words resolve into the declared vocabulary, and whose operator/metric is declared** |
+
+**What would falsify this plan.** If Phase 1+2 show that the generated pack cannot express a family-B prompt without hand-work, or Phase 3 shows that the family-A prompts need a code path rather than a catalogue row, the premise ("generated + curated layers are sufficient") is wrong and we stop before touching spire.
+
+---
+
+## 14. Appendix A — evidence path inventory
+
+### 14.0 Path roots — read this first
+
+Every path in this document is **relative to one of these two roots**:
+
+| Repo | Absolute root | What the relative paths refer to |
+|---|---|---|
+| spire (the subject system, **read-only**) | `/home/bhagavan/aura/spire/` | `src/spire/…`, `docs/…`, `evidence/…`, `prompts/…`, `scripts/…`, `tests/…`, `temp/…` |
+| new-spire (the companion PoC, this document's repo) | `/home/bhagavan/aura/new-spire/` | `src/promptkit/…`, `data/…`, `docs/design/…`, `scripts/…` |
+
+A path written without a leading directory is always a **spire** path. For example:
+
+```
+evidence/w28_set99_verbose.log
+  = /home/bhagavan/aura/spire/evidence/w28_set99_verbose.log
+
+docs/fusion_applications/gaps/G24_no_paymentinvoice_to_invoice_link.md
+  = /home/bhagavan/aura/spire/docs/fusion_applications/gaps/G24_no_paymentinvoice_to_invoice_link.md
+
+src/promptkit/mcp_server.py
+  = /home/bhagavan/aura/new-spire/src/promptkit/mcp_server.py
+```
+
+**Gap-file naming convention.** A bare reference such as “G5”, “G7”, “G24”, “G47”, “G50” means the file `docs/fusion_applications/gaps/G<n>_<slug>.md`. The complete list of the gap files this document cites is in §14.2.
+
+### 14.1 spire files cited (tree form)
+
+**spire (read-only)**
+
+| Path | What it holds |
+|---|---|
+| `src/spire/nl_parser/parser.py` | 5,571 lines; 76 `re.compile`; 19 `_apply_*` |
+| `src/spire/nl_parser/repair_catalogue.py` | the repair register (G7) |
+| `src/spire/nl_parser/stability.py` | the stability contract (G5) |
+| `src/spire/nl_parser/context/**` | 143 `.sysprompt` files, 1.1 MB |
+| `src/spire/planner/planner.py` | `generate_plan` (line 108), deterministic |
+| `src/spire/planner/registries.py` | `_AGGREGATION_TOOLS`, `_COMPARISON_TOOLS`, … |
+| `src/spire/mcp_server/server.py` | 253 `@mcp.tool()` functions |
+| `src/spire/mcp_server/tools/invoices.py` | pod quirks in the docstring; `OVERFETCH_LIMIT`; `_PROJECTED_FIELDS` |
+| `src/spire/synthesizer/synthesizer.py` (3,802), `prompts.py` (3,809), `response_validation.py` (955) | prose answer synthesis + hallucination guard |
+| `src/spire/executor/executor.py` | 1,007 lines |
+| `docs/design/ARCHITECTURE.md` | §A1–A5 assessment (2026-12-20), incl. the KG-as-planner ruling |
+| `docs/fusion_applications/gaps/CLOSE-OUT_REPORT_2026-12-30.md` | the 49-gap round, 410 prompts |
+| `docs/fusion_applications/gaps/HUNTING_PLAN.md` §12 | the 10 seam families PF-1…PF-10 |
+| `docs/fusion_applications/gaps/G5_no_stability_contract.md`, `G7_repair_layer_grows.md` | stability contract + repair-layer register |
+| `docs/fusion_applications/gaps/G50_ap_invoice_aging_outcome_flips.md`, `G51_bip_report_refusal_entity_flips.md`, `G52_gl_trial_balance_fields_flip.md`, `G53_gl_actual_vs_budget_modules_flip.md`, `G54_unposted_journals_outcome_flips.md` | the five stability defects (full list in §14.2) |
+| `docs/fusion_applications/dossiers/financials/payables_DOSSIER.md` | 203 objects, 11,503 columns, 283 FKs, 29 REST roots |
+| `docs/fusion_applications/dossiers/financials/*.json` | `tables.json` (3,204), `views.json` (909), `rest_resources.json` (548), `pod_columns.csv` (168,705) |
+| `scripts/sql/kg_schema.sql` | `kg_vocabulary.vocab_kind` includes `entity_synonym`, `field_synonym` |
+| `scripts/sql/modules/financials/payables.sql`, `payables_routes.sql` | the module dictionary + route map |
+| `scripts/stability_check.py`, `scripts/sweep_gate.py` | the instruments |
+| `prompts/financials/98_financials_advcollections_queries.txt`, `prompts/financials/99_financials_ap_queries.txt`, `prompts/financials/100_financials_cross_module_ap.txt` | the 72 unseen prompts |
+| `temp/w28_run_new_sets.sh` | the driver that ran sets 98–100 |
+| `evidence/w28_set98_verbose.log`, `evidence/w28_set99_verbose.log`, `evidence/w28_set100_verbose.log`, `evidence/w28_new_sets_progress.log` | the Window-28 run |
+| `evidence/w27_all_44_92.log` | the 410-prompt run |
+
+**new-spire (companion PoC)**
+
+| Path | What it holds |
+|---|---|
+| `src/promptkit/mcp_server.py` | 4 generic MCP tools (vs 253) |
+| `src/promptkit/catalog.py`, `data/catalogue.json` | generated catalogue: 519 resources, 11,547 attributes, `children_detail` |
+| `src/promptkit/graph.py` | fan-out, adaptive chunking, condition matching |
+| `src/promptkit/skills/` | 11 skills (the PoC's capability mechanism) |
+| `docs/design/REST_AI_APP_DESIGN.md` | the REST-only design |
+| `docs/design/FIX_PLAN_FRAMEWORK.md` | **this document** |
+
+### 14.2 Complete manifest of the gap files cited (all under `/home/bhagavan/aura/spire/docs/fusion_applications/gaps/`)
+
+| Referred to as | Full file name |
+|---|---|
+| G5 | `G5_no_stability_contract.md` |
+| G7 | `G7_repair_layer_grows.md` |
+| G21 | `G21_country_column_blank_after_projection.md` |
+| G22 | `G22_phantom_enabled_column.md` |
+| G23 | `G23_gl_journal_entities_have_no_edges.md` |
+| G24 | `G24_no_paymentinvoice_to_invoice_link.md` |
+| G47 | `G47_sweep_tail_slow_reads_over_the_paging_ceiling.md` |
+| G50 | `G50_ap_invoice_aging_outcome_flips.md` |
+| G51 | `G51_bip_report_refusal_entity_flips.md` |
+| G52 | `G52_gl_trial_balance_fields_flip.md` |
+| G53 | `G53_gl_actual_vs_budget_modules_flip.md` |
+| G54 | `G54_unposted_journals_outcome_flips.md` |
+| (the whole register) | `INDEX.md`, `BUG_REGISTER.md`, `FAILURES.md`, `FIX_GROUPS.md`, `COVERAGE.csv` |
+| the round report | `CLOSE-OUT_REPORT_2026-12-30.md` |
+| the pattern register | `HUNTING_PLAN.md` §12 |
+| (the remaining 63) | every other `G<n>_<slug>.md` in the directory — 68 files in total |
+
+**Other spire data files cited, with their absolute paths**
+
+| Cited as | Absolute path |
+|---|---|
+| `tables.json`, `views.json`, `rest_resources.json`, `pod_columns.csv`, `pod_objects.csv`, `pod_probe_constraints.sql`, `business_objects.json`, `reports.json` | `/home/bhagavan/aura/spire/docs/fusion_applications/dossiers/financials/<name>` |
+| `payables_DOSSIER.md` | `/home/bhagavan/aura/spire/docs/fusion_applications/dossiers/financials/payables_DOSSIER.md` |
+| `kg_schema.sql`, `modules/financials/payables.sql`, `modules/financials/payables_routes.sql`, `modules/financials/payables_compose.sql` | `/home/bhagavan/aura/spire/scripts/sql/<…>` |
+| `parser.py`, `repair_catalogue.py`, `stability.py`, `context_assembly.py`, `context/**` | `/home/bhagavan/aura/spire/src/spire/nl_parser/<…>` |
+| `planner.py`, `registries.py`, `plan_builders.py`, `lookup.py` | `/home/bhagavan/aura/spire/src/spire/planner/<…>` |
+| `server.py` | `/home/bhagavan/aura/spire/src/spire/mcp_server/server.py` |
+| `tools/*.py` (114 files) | `/home/bhagavan/aura/spire/src/spire/mcp_server/tools/` |
+| `synthesizer.py`, `prompts.py`, `response_validation.py`, `aggregation.py`, `p2p.py` | `/home/bhagavan/aura/spire/src/spire/synthesizer/<…>` |
+| `executor.py` | `/home/bhagavan/aura/spire/src/spire/executor/executor.py` |
+| `ARCHITECTURE.md` | `/home/bhagavan/aura/spire/docs/design/ARCHITECTURE.md` |
+| `stability_check.py`, `sweep_gate.py`, `gen_wNN_kg.py`, `gen_module_dict_kg.py`, `gen_module_route_kg.py`, `gen_module_compose_kg.py` | `/home/bhagavan/aura/spire/scripts/<…>` |
+| `prompts/financials/` (101 files) | `/home/bhagavan/aura/spire/prompts/financials/` |
+| `tests/` (277 `test_*.py`) | `/home/bhagavan/aura/spire/tests/` |
+
+---
+
+## 15. Appendix B — how every number was measured, and corrections
+
+```bash
+cd /home/bhagavan/aura/spire
+
+git log --oneline | wc -l                                  # 1,825 commits
+git log --merges --oneline | wc -l                         # 361
+find src/spire -name "*.py" | xargs wc -l | tail -1        # 124,103
+grep -c "@mcp.tool" src/spire/mcp_server/server.py         # 253
+ls src/spire/mcp_server/tools/*.py | wc -l                 # 114
+ls tests/test_*.py | wc -l                                 # 277
+ls docs/fusion_applications/gaps/G*.md | wc -l             # 68
+find src/spire/nl_parser/context -name "*.sysprompt" | wc -l   # 143
+du -sh src/spire/nl_parser/context                         # 1.1M
+wc -l src/spire/nl_parser/parser.py                        # 5,571
+grep -c "re.compile(" src/spire/nl_parser/parser.py        # 76
+grep -c "def _apply_" src/spire/nl_parser/parser.py        # 19
+grep -c "(refusal:" evidence/w28_set98_verbose.log         # 4
+grep -c "(refusal:" evidence/w28_set99_verbose.log         # 15
+grep -c "(refusal:" evidence/w28_set100_verbose.log        # 12
+grep "stage=parse in=" evidence/w28_set*_verbose.log | awk '…'  # avg 85,849 in-tokens, 72 calls, 6,181,103 total
+```
+
+**Corrections to statements made earlier in this engagement (recorded for honesty)**
+
+| Earlier statement | Corrected |
+|---|---|
+| "190 MCP tools" | **253** — my count matched only `async def search_*`; the decorated surface is 253 |
+| "`parser.py` is 4,712 lines / 67 regexes" | **5,571 lines / 76 `re.compile`** today (4,712 / 67 was the G7 measurement of 2026-12-25) |
+| "9 of 9 prompts work" (new-spire) | those 9 were hand-built to match; the **real** unseen-prompt number is **40 of 72 (56%)** — §5.1 |
+
+---
+
+## 16. Glossary
+
+| Term | Meaning |
+|---|---|
+| **resource** | a Fusion REST collection, e.g. `invoices`, `payablesPayments` |
+| **attribute / column** | a field on a resource, e.g. `InvoiceAmount` |
+| **path (join path)** | how entity A reaches entity B: an FK, a child collection, or a declared key |
+| **operator** | a query verb: `sum`, `avg`, `count`, `group_by`, `rank`, `bucket`, `compare` |
+| **metric** | a named business definition, e.g. `outstanding = sum(InvoiceAmount − AmountPaid) where PaidStatus in (…)` |
+| **seam** | the layer at which a word is dropped (the seven representations, §7.1) |
+| **family** | a trigger pattern of failures (PF-1…PF-10) |
+| **defect-shaped refusal** | a refusal where the entity already declares the capability under another name |
+| **capped scan** | a read limited by a page/scan cap; its total is a sample, not the population |
+| **stability contract** | same prompt, three cold parses → same decision |
+
+---
+
+*End of proposal. No code has been written for this plan. Approval sought for Phase 0 (freeze the 72-prompt benchmark) and the definition of done in §12.*

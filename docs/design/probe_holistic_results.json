@@ -1,0 +1,399 @@
+[
+ {
+  "id": "98.11",
+  "family": "A",
+  "prompt": "Can you generate a report showing customer balances across four aging buckets?",
+  "resource": "receivablesInvoices",
+  "where": null,
+  "measure": "sum(InvoiceBalanceAmount)",
+  "group_by": "bucket(DueDate, [30,60,90,+inf])",
+  "needs": "operator `bucket` + metric `aging_bucket` (boundaries + date field)",
+  "verdict": "curated",
+  "catalogue_problems": [
+   "DueDate present but NOT queryable"
+  ],
+  "pod": {
+   "status": "n/a",
+   "count": null
+  }
+ },
+ {
+  "id": "98.14",
+  "family": "A",
+  "prompt": "Can you provide an aging analysis using a common currency?",
+  "resource": "receivablesInvoices",
+  "where": null,
+  "measure": "sum(convert(InvoiceBalanceAmount, InvoiceCurrencyCode -> reporting currency))",
+  "group_by": "bucket(DueDate, [30,60,90,+inf])",
+  "needs": "metric `aging_bucket` + declared currency-rate source (currencyRates)",
+  "verdict": "curated",
+  "catalogue_problems": [
+   "DueDate present but NOT queryable",
+   "InvoiceCurrencyCode present but NOT queryable"
+  ],
+  "pod": {
+   "status": "n/a",
+   "count": null
+  }
+ },
+ {
+  "id": "99.1",
+  "family": "A",
+  "prompt": "What is the total outstanding liability in Accounts Payable?",
+  "resource": "invoices",
+  "where": "PaidStatus<>'Paid'",
+  "measure": "sum(InvoiceAmount - AmountPaid)",
+  "group_by": null,
+  "needs": "operator `sum` + metric `outstanding`",
+  "verdict": "expressible",
+  "catalogue_problems": [],
+  "pod": {
+   "status": "200",
+   "count": 10339
+  }
+ },
+ {
+  "id": "99.6",
+  "family": "A",
+  "prompt": "Which suppliers have the highest average invoice values?",
+  "resource": "invoices",
+  "where": null,
+  "measure": "avg(InvoiceAmount)",
+  "group_by": "Supplier, order by avg(InvoiceAmount) desc, top N",
+  "needs": "operator `avg` + `group_by` + `rank`",
+  "verdict": "expressible",
+  "catalogue_problems": [],
+  "pod": {
+   "status": "n/a",
+   "count": null
+  }
+ },
+ {
+  "id": "99.7",
+  "family": "A",
+  "prompt": "What is the average time taken to process an invoice from creation to approval?",
+  "resource": "invoices + invoiceApprovalsAndNotificationsHistory",
+  "where": null,
+  "measure": "avg(date(approval.CreationDate) - date(invoice.CreationDate))",
+  "group_by": null,
+  "needs": "operator `derived_duration` + path invoice\u2192approval history (InvoiceId)",
+  "verdict": "curated",
+  "catalogue_problems": [],
+  "pod": {
+   "status": "n/a",
+   "count": null
+  }
+ },
+ {
+  "id": "99.10",
+  "family": "A",
+  "prompt": "Which suppliers have experienced the highest increase in invoice value compared with the previous period?",
+  "resource": "invoices",
+  "where": null,
+  "measure": "sum(InvoiceAmount) per period(InvoiceDate, month) -> delta vs previous",
+  "group_by": "Supplier, order by delta desc",
+  "needs": "operator `period_over_period` + declared period definition",
+  "verdict": "curated",
+  "catalogue_problems": [],
+  "pod": {
+   "status": "n/a",
+   "count": null
+  }
+ },
+ {
+  "id": "99.11",
+  "family": "A",
+  "prompt": "What percentage of invoices were paid before their due dates?",
+  "resource": "invoices + payablesPayments",
+  "where": "PaidStatus='Paid'",
+  "measure": "count(payment.PaymentDate <= invoice.DueDate) / count(*)",
+  "group_by": null,
+  "needs": "operator `ratio` + metric `paid_before_due_rate` + path invoice\u2192payment date",
+  "verdict": "curated",
+  "catalogue_problems": [],
+  "pod": {
+   "status": "200",
+   "count": 38834
+  }
+ },
+ {
+  "id": "99.12",
+  "family": "A",
+  "prompt": "Which payment terms are associated with the highest outstanding liabilities?",
+  "resource": "invoices",
+  "where": "PaidStatus<>'Paid'",
+  "measure": "sum(InvoiceAmount - AmountPaid)",
+  "group_by": "PaymentTerms, order by sum desc",
+  "needs": "operator `sum` + `group_by` + `rank`",
+  "verdict": "expressible",
+  "catalogue_problems": [],
+  "pod": {
+   "status": "200",
+   "count": 10339
+  }
+ },
+ {
+  "id": "99.13",
+  "family": "A",
+  "prompt": "What is the monthly trend in invoice processing volume?",
+  "resource": "invoices",
+  "where": null,
+  "measure": "count(*)",
+  "group_by": "period(InvoiceDate, month)",
+  "needs": "operator `group_by` on a date period",
+  "verdict": "expressible",
+  "catalogue_problems": [],
+  "pod": {
+   "status": "n/a",
+   "count": null
+  }
+ },
+ {
+  "id": "99.15",
+  "family": "A",
+  "prompt": "What is the distribution of AP liabilities across different currencies?",
+  "resource": "invoices",
+  "where": "PaidStatus<>'Paid'",
+  "measure": "sum(InvoiceAmount - AmountPaid)",
+  "group_by": "InvoiceCurrency",
+  "needs": "operator `sum` + `group_by`",
+  "verdict": "expressible",
+  "catalogue_problems": [],
+  "pod": {
+   "status": "200",
+   "count": 10339
+  }
+ },
+ {
+  "id": "99.18",
+  "family": "A",
+  "prompt": "Which suppliers have the highest number of invoices awaiting payment?",
+  "resource": "invoices",
+  "where": "PaidStatus<>'Paid'",
+  "measure": "count(*)",
+  "group_by": "Supplier, order by count desc",
+  "needs": "operator `count` + `group_by` + `rank`",
+  "verdict": "expressible",
+  "catalogue_problems": [],
+  "pod": {
+   "status": "200",
+   "count": 10339
+  }
+ },
+ {
+  "id": "100.9",
+  "family": "A",
+  "prompt": "Summarize AP liability balances by General Ledger liability account.",
+  "resource": "invoices -> invoiceLines -> invoiceDistributions",
+  "where": null,
+  "measure": "sum(DistributionAmount)",
+  "group_by": "DistributionCombination (AccountType='L')",
+  "needs": "data path: invoiceDistributions is reachable only via the line's opaque links[0].href",
+  "verdict": "blocked",
+  "catalogue_problems": [],
+  "pod": {
+   "status": "n/a",
+   "count": null
+  }
+ },
+ {
+  "id": "100.10",
+  "family": "A",
+  "prompt": "Which accounting periods contain AP invoices that have not been fully accounted?",
+  "resource": "invoices",
+  "where": "AccountingStatus<>'Accounted'",
+  "measure": "count(*)",
+  "group_by": "period(AccountingDate)",
+  "needs": "operator `group_by` on a date period",
+  "verdict": "expressible",
+  "catalogue_problems": [],
+  "pod": {
+   "status": "200",
+   "count": 1029
+  }
+ },
+ {
+  "id": "100.14",
+  "family": "A",
+  "prompt": "Summarize outstanding AP payments by payment bank account and currency.",
+  "resource": "payablesPayments",
+  "where": "PaymentStatus<>'Cleared'",
+  "measure": "sum(PaymentAmount)",
+  "group_by": "DisbursementBankAccountName, PaymentCurrency",
+  "needs": "operator `sum` + `group_by` (two dimensions)",
+  "verdict": "expressible",
+  "catalogue_problems": [],
+  "pod": {
+   "status": "200",
+   "count": 1849
+  }
+ },
+ {
+  "id": "99.8",
+  "family": "B",
+  "prompt": "Which invoices have been approved but are not yet paid?",
+  "resource": "invoices",
+  "where": "ApprovalStatus<>'Required';PaidStatus<>'Paid'",
+  "measure": "count(*)",
+  "group_by": null,
+  "needs": "two predicates on existing columns (composition + AND)",
+  "verdict": "expressible",
+  "catalogue_problems": [],
+  "pod": {
+   "status": "200",
+   "count": 5396
+  }
+ },
+ {
+  "id": "99.9",
+  "family": "B+A",
+  "prompt": "What is the total value of invoices rejected during approval?",
+  "resource": "invoices",
+  "where": "ApprovalStatus='Rejected'",
+  "measure": "sum(InvoiceAmount)",
+  "group_by": null,
+  "needs": "predicate on ApprovalStatus + operator `sum`",
+  "verdict": "expressible",
+  "catalogue_problems": [],
+  "pod": {
+   "status": "200",
+   "count": 6
+  }
+ },
+ {
+  "id": "99.14",
+  "family": "B",
+  "prompt": "Which suppliers have invoices pending for an unusually long time?",
+  "resource": "invoices",
+  "where": "ApprovalStatus='Required';InvoiceDate<'2026-09-01'",
+  "measure": "count(*)",
+  "group_by": "Supplier",
+  "needs": "predicate on ApprovalStatus + a declared age window + `group_by`",
+  "verdict": "expressible",
+  "catalogue_problems": [],
+  "pod": {
+   "status": "200",
+   "count": 4925
+  }
+ },
+ {
+  "id": "99.17",
+  "family": "B+A",
+  "prompt": "What is the total value of invoices that have not yet entered the approval process?",
+  "resource": "invoices",
+  "where": "ApprovalStatus='Not required'",
+  "measure": "sum(InvoiceAmount)",
+  "group_by": null,
+  "needs": "value mapping ('not yet entered approval' -> a declared ApprovalStatus value) + `sum`",
+  "verdict": "expressible",
+  "catalogue_problems": [],
+  "pod": {
+   "status": "200",
+   "count": 42693
+  }
+ },
+ {
+  "id": "99.22",
+  "family": "B",
+  "prompt": "Display invoice number, supplier name, invoice date, due date, and days overdue for outstanding invoices.",
+  "resource": "invoices",
+  "where": "PaidStatus<>'Paid'",
+  "measure": "derived days_overdue = today - DueDate",
+  "group_by": null,
+  "needs": "predicate + derived column (a computed field)",
+  "verdict": "expressible",
+  "catalogue_problems": [],
+  "pod": {
+   "status": "200",
+   "count": 10339
+  }
+ },
+ {
+  "id": "100.4",
+  "family": "B",
+  "prompt": "Identify invoices where the invoiced quantity exceeds the quantity received against the purchase order.",
+  "resource": "invoices -> invoiceLines vs purchaseOrders -> lines -> schedules",
+  "where": "invoiced qty > received qty (per PO line)",
+  "measure": "sum(invoiceLines.Quantity) vs sum(schedules.ReceivedQuantity)",
+  "group_by": "PurchaseOrderNumber, LineNumber",
+  "needs": "path invoiceLines <-> PO schedules (join on PurchaseOrderNumber + LineNumber)",
+  "verdict": "path",
+  "catalogue_problems": [
+   "ReceivedQuantity present but NOT queryable"
+  ],
+  "pod": {
+   "status": "n/a",
+   "count": null
+  }
+ },
+ {
+  "id": "100.5",
+  "family": "B",
+  "prompt": "Which purchase orders have received goods or services but have no corresponding supplier invoice?",
+  "resource": "purchaseOrders -> lines -> schedules vs invoices",
+  "where": "schedules.ReceivedQuantity>0 AND NOT EXISTS invoice on same PurchaseOrderNumber",
+  "measure": "count(*)",
+  "group_by": null,
+  "needs": "path PO -> schedules + anti-join PO number -> invoices",
+  "verdict": "path",
+  "catalogue_problems": [
+   "ReceivedQuantity present but NOT queryable"
+  ],
+  "pod": {
+   "status": "n/a",
+   "count": null
+  }
+ },
+ {
+  "id": "100.8",
+  "family": "B",
+  "prompt": "Identify AP invoices that have been validated but are not yet transferred to General Ledger.",
+  "resource": "invoices",
+  "where": "ValidationStatus='Validated';AccountingStatus<>'Accounted'",
+  "measure": "count(*)",
+  "group_by": null,
+  "needs": "two predicates on existing columns (composition + AND)",
+  "verdict": "expressible",
+  "catalogue_problems": [],
+  "pod": {
+   "status": "200",
+   "count": 294
+  }
+ },
+ {
+  "id": "100.16",
+  "family": "B",
+  "prompt": "Show AP invoices associated with suppliers whose payment sites are inactive.",
+  "resource": "suppliers -> sites -> invoices",
+  "where": "sites.SitePurposePayFlag=true AND sites.Status<>'ACTIVE'",
+  "measure": "count(*)",
+  "group_by": null,
+  "needs": "path supplier -> sites child + filter on site status",
+  "verdict": "path",
+  "catalogue_problems": [
+   "Status present but NOT queryable"
+  ],
+  "pod": {
+   "status": "n/a",
+   "count": null
+  }
+ },
+ {
+  "id": "100.18",
+  "family": "B",
+  "prompt": "Which suppliers have multiple active payment sites associated with AP transactions?",
+  "resource": "suppliers -> sites (having count > 1)",
+  "where": "count(active sites) > 1 AND EXISTS invoice",
+  "measure": "count(*)",
+  "group_by": "Supplier",
+  "needs": "path supplier -> sites + operator `having` (count > 1)",
+  "verdict": "path",
+  "catalogue_problems": [
+   "Status present but NOT queryable"
+  ],
+  "pod": {
+   "status": "n/a",
+   "count": null
+  }
+ }
+]
