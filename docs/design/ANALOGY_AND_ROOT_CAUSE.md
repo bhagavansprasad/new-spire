@@ -75,7 +75,7 @@ The clearest single example, measured on the pod:
 
 | | the column | the only thing the vocabulary can say about it |
 |---|---|---|
-| `ApprovalStatus` | a column with **9 values on this pod** — `Not required` 42,693 · `Required` 4,943 · **`Workflow approved` 1,356** · `Manually approved` 122 · **`Initiated` 40** · `Rejected` 6 (six measured; the reviewer counted nine) | **`pending`** — one named filter, defined as `ApprovalStatus='Required'` |
+| `ApprovalStatus` | a column with **9 values on this pod** — `Not required` 42,693 (42,043 non-cancelled) · `Required` 4,943 · `Workflow approved` 1,356 · `Manually approved` 122 · `Initiated` 40 · `Resubmit for approval` 8 · `Rejected` 6 · `Stopped` 4 · `Held from approval` 1 | **`pending`** — one named filter, defined as `ApprovalStatus='Required'` |
 
 So a question about any of the **other three values** is unexpressible. The
 vocabulary holds a *decision* (`pending`), not a *column* (`ApprovalStatus`).
@@ -225,6 +225,15 @@ a path.
 | **Relations** (paths) | 40 hand-declared edges | **generated** from 283 FKs + child collections (invoices 10, POs 16, suppliers 21) |
 | **Definitions** (metrics) | none | **a small signed catalogue** — `outstanding`, `overdue`, `aging_bucket` — each with a date field and boundaries |
 | **Values** (vocabulary) | 1,020 curated terms | the pod's real values, **read from the rows**: `ApprovalStatus` 9 · `PaidStatus` 3 · `ValidationStatus` 8 · `AccountingStatus` 4 |
+
+**One caveat the values expose — the meanings can contradict each other.** The
+first 22-meaning list used `Not required` (42,043 non-cancelled invoices) for
+**both** "approved" *and* "not yet entered the approval process"; `Required`
+(4,943) means approval has not started yet "not yet entered" leaves it out; and
+"outstanding" ignores supplier credits (9,689 unpaid = 9,618 with money owed +
+28 credits + 27 zero-remaining + 16 with no installment). Those are **business
+definitions — the sponsor decides, not the engine**; if the decision differs
+from the SQL, the SQL is changed and the prompt rescored.
 | **Who decides** | the model reads 1.1 MB of prose and *chooses* | the **table** decides; the model may only pick from what the table declares |
 
 Then *"Which invoices have been approved but are not yet paid?"* is not a new
