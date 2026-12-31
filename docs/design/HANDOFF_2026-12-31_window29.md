@@ -5,7 +5,7 @@ Cap-Hyphen-Descriptive).
 **For:** the next window, resuming the holistic fix of spire.
 **From:** the window that merged revision 5, added the drift control (§8.12) and
 wrote the delivery plan (2026-12-31).
-**Master at window open:** new-spire `29bb860` (PR #8) · spire `0584937` (PR #465).
+**Master at window open:** new-spire `9e95746` (PR #9) · spire `35b43ae` (PR #466).
 **Branches to create off `master`:** spire `Holistic-Step0aMeanings` · new-spire
 `Docs-Step0aMeanings` (D-10: `{Area}-{Descriptive}`, capitalised, hyphenated).
 **Read first, in this order:**
@@ -223,7 +223,7 @@ The prototype's files under `docs/design/anthropic-report/prototype/` are the
 
 ```
 Resume the holistic fix — step 0a. Window 29_Meanings-BaselineAndDecisions.
-Master is new-spire 29bb860 and spire 0584937. New branches off master:
+Master is new-spire 9e95746 and spire 35b43ae. New branches off master:
 spire Holistic-Step0aMeanings, new-spire Docs-Step0aMeanings.
 
 ## Step 0 — play back this brief, then STOP
