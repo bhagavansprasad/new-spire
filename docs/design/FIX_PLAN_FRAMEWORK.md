@@ -16,7 +16,9 @@
 
 ## 0. One paragraph for the approver
 
-Spire has been given a **complete** schema: 3,204 tables, 909 views, 548 REST resources, 11,503 documented Payables columns, 283 foreign keys, and the pod's own column inventory (168,705 columns). It has 124,103 lines of code, 253 hand-written MCP tools, 277 test files, 68 registered gap files, and a 49-gap fix round that landed 361 guard tests. On 72 **unseen** user prompts it answers **40 (56%)** and refuses **31**. **Not one of the 31 refusals is "the column is missing."** They are almost all *"this operation is not declared"* (14) or *"this filter belongs to another entity"* (10) — i.e. the schema is complete and the **language-to-query semantic layer is not**. We propose to build that layer as **two generated artefacts (schema, join paths) plus two small curated catalogues (operators, metrics)**, and to let the LLM resolve words into that vocabulary rather than plan freely. On the measured evidence this closes an estimated 26–30 of the 31 refusals. Some things are **not** solvable — a join the pod does not carry, an out-of-scope report layout, a total over a capped scan — and the plan names them instead of pretending. **The ask: approve Phase 0–2 (design + benchmark + the two catalogues) and the definition of done (≥66/72 on the frozen set, 0 wrong answers), before any change to spire's answer path.**
+Spire has been given a **complete** schema: 3,204 tables, 909 views, 548 REST resources, 11,503 documented Payables columns, 283 foreign keys, and the pod's own column inventory (168,705 columns). It has 124,103 lines of code, 253 hand-written MCP tools, 277 test files, 68 registered gap files, and a 49-gap fix round that landed 361 guard tests. On 72 user prompts it **answers 40 (56%) and refuses 31 — but only 22 of the 72 answers are actually correct (31%)**: 11 are incomplete, 4 are wrong (a condition was silently dropped), 3 returned no data (see §5.1). **Not one of the 31 refusals is "the column is missing."** They are almost all *"this operation is not declared"* (14) or *"this filter belongs to another entity"* (10) — i.e. the schema is complete and the **language-to-query semantic layer is not**. We propose to build that layer as **two generated artefacts (schema, join paths) plus two small curated catalogues (operators, metrics)**, and to let the LLM resolve words into that vocabulary rather than plan freely. On the measured evidence this closes an estimated 26–30 of the 31 refusals. Some things are **not** solvable — a join the pod does not carry, an out-of-scope report layout, a total over a capped scan — and the plan names them instead of pretending. **The ask: approve Phase 0–2 (design + benchmark + the two catalogues) and the definition of done (≥ 60/72 correct, 0 wrong answers), before any change to spire's answer path.**
+
+> **Revised 2026-12-31 after an independent review** (`docs/design/anthropic-report/`): an outside report built a prototype engine and scored the same 72 prompts against SQL — **22 correct in spire today, 43 with the prototype**. Its corrections are adopted in §8.5 and §17 (merge sheet). Read §8.5 first if you have already seen revision 2 of this document.
 
 ---
 
@@ -148,9 +150,9 @@ The round was executed well — nine-question root cause per gap, revert control
 
 ---
 
-## 5. Evidence 1 — 72 unseen prompts (Window 28, 2026-12-31)
+## 5. Evidence 1 — the 72 user prompts (Window 28, 2026-12-31)
 
-**Why this is the most useful evidence in the document:** these are the sponsor's own prompts, written without reference to the implementation — **not the sentence classes the system was built for.** Everything else in this document is about a system; this section is about whether it answers questions a real user asks. The answer rate on these 72 is the honest measure.
+**Why this is the most useful evidence in the document:** these are the sponsor's own prompts — **not the sentence classes the system was built for.** Everything else in this document is about a system; this section is about whether it answers questions a real user asks. The **correct** answer rate on these 72 is the honest measure — and note it is **52 new prompts plus 19 repeats**, not 72 unseen (§5.1a).
 
 **Provenance.** Three user-written sets, no overlap with the 410-prompt corpus (all three files record "0 corpus hits"):
 
@@ -169,6 +171,37 @@ The round was executed well — nine-question root cause per gap, revert control
 | **Total** | **72** | **40** | **31** | **1** | **56%** |
 
 Answer rate falls as the questions get more ambitious: single-entity lookups 81%, Payables aggregates 55%, cross-module 28%.
+
+### 5.1a Answered is not the same as correct — **22 of 72 correct (31%)**
+
+A per-answer re-score of the same logs (`docs/design/anthropic-report/03_SCORECARD_72.md`) found that **only 22 of the 40 "answered" answers are actually right**. This is the honest baseline, and it is the one used in §8.6 and §12:
+
+| Set | Prompts | Correct | Incomplete | Wrong | No data | Refused | Error |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 98 — Advanced Collections | 21 | 17 | 0 | 0 | 0 | 4 | 0 |
+| 99 — Payables | 33 | **5** | 7 | 4 | 2 | 15 | 0 |
+| 100 — cross-module AP | 18 | **0** | 4 | 0 | 1 | 12 | 1 |
+| **Total** | **72** | **22 (31%)** | 11 | 4 | 3 | 31 | 1 |
+
+- **correct** — answers what was asked (showing 25 rows of a larger list counts when the total is stated)
+- **incomplete** — on topic, but a requested column, total, condition or level of detail is missing
+- **wrong** — a condition was dropped or widened, so the rows are not the ones asked for
+- **no data** — counted as answered, but returned no rows
+
+**And set 98 is mostly not new.** Its own header says *"20 of the 21 ask the same question as a prompt already in `prompts/financials/advcollections/`… in different words"*. On the **52 genuinely new prompts**, **6 look correct (12%)**. So the earlier "72 unseen prompts" framing in this document is overstated: the real unseen set is 52, and the real baseline on it is 12%.
+
+### 5.1b The four wrong answers — the failure the refusals hide
+
+The 4 wrong answers matter more than the 31 refusals because they look normal:
+
+| Prompt | What spire answered | What was asked | The defect |
+|---|---|---|---|
+| 99 #16 *partially paid invoices* | all **9,689** unpaid invoices | **10** partially paid | `PaidStatus='Partially paid'` widened to `<> 'Paid'` |
+| 99 #21 *partially paid, balances remain* | same | same | same widening |
+| 99 #24 *PO-matched invoices* | 22 of 25 rows have **no PO** | matched only | `PurchaseOrderNumber` condition **dropped** |
+| 99 #32 *foreign-currency invoices* | 25 rows, **all USD**; no rate | non-USD only | currency condition **dropped**, `ConversionRate` missing |
+
+`src/spire/nl_parser/clause_coverage.py` exists to catch exactly this, and flags **none of the four** — it needs a sentence split on "and"/"but", it stays silent when no other clause was applied, it only knows words that appear in filter names ("partially", "matched", "foreign" pass), and it skips aggregate questions. **This is a fifth family: F — a condition stated and not applied (`silent drop`).** It is the one nobody can see in a refusal count.
 
 ### 5.2 The 31 refusals, by family
 
@@ -213,12 +246,14 @@ Grouped by the **shape of the ask**, not by module — because the same shape re
 
 ### 5.4 Two refusal texts that are themselves defects
 
-These matter because they are **wrong statements about the system**, not just refusals:
+These matter because they mislead the reader about the system:
 
-1. **"Invoice cannot be filtered by 'approval_status' — it is a AbsenceEntry filter"** (set 99 #8, #9, #17). Approval status *is* an invoice attribute; the vocabulary has attributed the name to `AbsenceEntry`. The capability exists; the **ownership** is mis-declared. Closable by data, not by code.
+1. **"Invoice cannot be filtered by 'approval_status' — it is a AbsenceEntry filter"** (set 99 #8, #9, #17). **Corrected 2026-12-31:** the ownership is *not* wrong — `approval_status` really is declared only on `AbsenceEntry` (measured in the KG), and `Invoice` declares **no approval filter at all** apart from `pending`. `Invoice` *does* have `ApprovalStatus` as a **field** (so it can be shown) and its 4 pod values are `Not required`, `Required`, `Manually approved`, `Rejected`. The defect is that the refusal text blames another entity instead of saying "Invoice has no approval-status filter"; the capability is missing, not mis-owned. Closable by declaring **one** filter over a measured value set.
 2. **"The question names suppliers, but the query was rooted on supplier invoices"** (set 99 #20). The prompt asks for invoice columns *for invoices in the current accounting year*; nothing in it asks for suppliers to be the root. This is a **root-choice** failure, not a missing capability.
 
 Also: set 100 #2 was refused `missing_identifier` (*"PurchaseOrder root has no identifier and no explicit list request"*) for *"Which purchase orders have been invoiced but have not yet been fully billed?"* — the guard demanded an identifier from a question that was asking for a filtered list. A guard, not a gap.
+
+**And one capability the refusal claimed was missing, but exists:** 98 #11 (*"customer balances across four aging buckets"*) was refused `unsupported_operation` with *"no aging bucket exists"*. But **AR/AP aging tools were added on 2026-12-22** (commit `626d1c9`, gaps **G55–G57**: `aggregate_ap_invoice_aging.py` 258 lines, `aggregate_ar_invoice_aging.py`, `aggregate_invoice_spend_by_month.py`). The refusal is a **trigger-word defect** — the AR aging op needs "receivable" or "AR" in the prompt (`parser.py:2377`). So 98 #11 is not a missing operator; it is one prompt-word away from an existing tool. Same for 98 #14 (aging exists; **converting to one currency** does not).
 
 ### 5.5 The one error
 
@@ -389,27 +424,37 @@ That is real, hard-won **pod knowledge**, and it lives in a docstring, in one fi
 |---|---:|---|---|---:|---|
 | **A. Operation not declared** | 14 | an **operator set** (`sum`, `avg`, `count`, `group_by`, `rank`, `ratio`, `period_over_period`, `derived_duration`, `bucket`) + a **metric catalogue** | operators curated **once, cross-module**; metrics curated per concept | **12–14** | high for sum/avg/count/group-by (9); medium for bucket / ratio / trend (5 — need declared business definitions) |
 | **B. Filter owned by another entity** | 10 | a **generated path graph** (FKs + child paths + probe constraints) + rule "a filter declared on a reachable sibling is planned as a traversal"; and a **name-resolution table** for aliases (`by_supplier_name → supplier`) | **generated**; aliases curated (small); curated entirely for **negation/absence** ("suppliers *with no* invoices") | **9–10** | high — 12 blocks in §6.2 prove one alias alone fixes 12 |
-| **D. Comparison / join** | 3 | a declared **comparison operator** (metric A vs metric B on join key) + the join graph | curated pair + generated key | **1–2** | medium — `invoice vs GL` needs the `invoiceLines` basis; `balances vs payment terms` needs a declared pairing; **payments vs bank is not closable** (§8.2) |
+| **D. Comparison / join** | 3 | a declared **comparison operator** (metric A vs metric B on join key) + the join graph | curated pair + generated key | **1–2** | medium — `invoice vs GL` needs the `invoiceLines` basis; `balances vs payment terms` needs a declared pairing; **payments vs bank: no join key found** (§8.2) |
 | **C. Root / vocabulary** | 3 | record-type vocabulary (incl. cross-module types like `Delivery`) + root-choice repair | generated + curated aliases | **2–3** | medium — one of the three (`missing_identifier` guard) is a guard-policy change, not data |
 | **E. Out of scope** | 1 | — | — | **0** | BI Publisher report layout; refusing is correct |
 | **Error (synthesis length)** | 1 | **local deterministic synthesis** (no model output for the answer body) | code | **1** | high — the answer is already assembled from data |
-| **Total** | **32** | | | **26–30** | |
+| **F. Silent drop** — a condition stated and not applied | 4 **wrong answers** | the engine's **every-stated-condition-must-be-applied** check (§9.7) | code, once | **4** | measured: an outside prototype caught 11 such prompts (§8.5) |
+| **Total** | **32** | | | **26–30 + 4** | |
 
-**Projected benchmark on the same 72 prompts: 40 answered today → 66–70 (92%–97%). Conservative case 67/72 (93%).** These are estimates, and §13 says what would falsify them. A more optimistic reading of the same table reaches **28–30 of 31** closable (it assumes the include/edge case and the guard case close too); this document uses the conservative band **26–30**.
+**Projected benchmark on the same 72 prompts: 22 correct today → an estimated 60–66 correct**, with 0 wrong answers. (The estimate is now against the *correct* baseline of §5.1a, not the old "40 answered" figure; it replaces revision 2's "66–70 of answered".) These are estimates, and §13 says what would falsify them. A more optimistic reading of the same table reaches **28–30 of 31** closable (it assumes the include/edge case and the guard case close too); this document uses the conservative band **26–30**.
 
-### 8.2 Not solvable — and the boundary is in the data, not the design
+### 8.2 Not solvable — the boundary after two corrections and one new link
+
+**Corrected 2026-12-31.** Two rows that revision 2 called "not solvable" are **not**: both columns are on the row and both are measurable.
 
 | Limit | Proof | What the system must do instead |
 |---|---|---|
-| **No link exists**: AP payments ↔ bank statement transactions | G24; `payablesPayments` has no FK to `cashExternalTransactions` (measured on dev37) | refuse, or offer a **declared heuristic** (amount ± N days) and label it a heuristic |
-| **Data path not exposed**: AP liability balances by GL account need `invoiceDistributions`, reachable only through the invoice line's `links[0].href` (an opaque id) | G23/G47 family: `docs/fusion_applications/gaps/G23_gl_journal_entities_have_no_edges.md`, `docs/fusion_applications/gaps/G47_sweep_tail_slow_reads_over_the_paging_ceiling.md` | disclose the path limitation; do not approximate |
+| **No join key found**: AP payments ↔ bank statement transactions | no FK and no shared key between `payablesPayments` and `cashExternalTransactions` (measured twice: my probe and the independent report). *Note: the citation to G24 in revision 2 was wrong — G24 is payment-invoice → invoice and is fixed* | refuse, or offer a **declared heuristic** (amount ± N days) and label it a heuristic; the bank-transaction `ReconReference` is worth one test |
 | **Per-invoice GL journal detail** is not in the Financials REST API | invoice-vs-GL comparison has only `invoiceLines.LineAmount` as the basis | state the basis in the answer |
 | **A total over a capped scan** is a sample, not the population | G17, G28, G33, G49 | label it ("counted over the first 2,000 of 8,047") or scan fully and accept the time |
+| **Some columns are returned but not filterable** | `receivablesInvoices.DueDate` → **HTTP 400 "not queriable"** (measured in the probe); likewise `InvoiceCurrencyCode`, PO-schedule `ReceivedQuantity` | fetch and filter client-side, and disclose the scan |
 | **Business definitions** cannot be inferred — "aging", "overdue", "early payment" | no declaration exists; two reasonable definitions give two answers | **declare** them (an SME signs), or refuse |
-| **Stability of a model-chosen decision** | 5 of 13 flipped at temperature 0 | decisions must come from tables; the model resolves, it does not decide |
+| **Stability of a model-chosen decision** | 5 of 13 flipped at temperature 0 (spire); 9 of 72 returned different row counts across 3 runs (the prototype) | decisions must come from tables; the model resolves, it does not decide |
 | **Report layouts** (BI Publisher, dunning letters) | by design a layout, not a record query | refuse and name it out of scope |
 
-**This is the answer to "why do you think some are not possible".** A schema describes *what is*; it can never describe *what is not there*. Genericity does not create a foreign key, does not publish an API, and cannot choose a business definition. The design's job is to close everything the data allows and to make the boundary **explicit and named** — which is a better answer than the current general-purpose refusal.
+**Moved from "not solvable" to solvable — verified on dev37, 2026-12-31:**
+
+| Revision 2 said | What is actually true | Evidence |
+|---|---|---|
+| *"AP liability balances by GL account are behind an opaque href"* | **`LiabilityDistribution` is on the invoice row** (e.g. `101.10.22100.000.000.000` on every sampled invoice, 200 OK). Grouping outstanding by it answers 100 #9 without any child path | `GET /invoices?fields=InvoiceNumber,LiabilityDistribution` (my own measurement, correcting my own probe's `blocked` verdict) |
+| *"Bank reconciliation needs a bank link"* | **`ReconciledFlag` filters at Oracle**: `ReconciledFlag=false` → **1,849**, `true` → **6,638** — the same 1,849 as the SQL truth. This answers 100 #12 and #13. Spire already fetches the field (`fin_reference.py:464`) but does not declare it | measured: `GET /payablesPayments?q=ReconciledFlag=false&totalResults=true` |
+
+**This is the answer to "why do you think some are not possible".** A schema describes *what is*; it can never describe *what is not there*. Genericity does not create a foreign key, does not publish an API, and cannot choose a business definition. What revision 2 got wrong is the *size* of that boundary: it named seven limits, **two of which were not limits at all**. The corrected boundary is narrower, and every row in it is now backed by a measurement.
 
 ### 8.3 My judgement
 
@@ -455,6 +500,114 @@ The three findings that change the plan:
    is *returned* but `q=` returns **HTTP 400 "not queriable"** — those must be
    fetched and filtered client-side (with the scan disclosed).
 
+### 8.5 Cross-review — an independent report, and what I accepted from it
+
+**Source:** `docs/design/anthropic-report/` in spire — an independent
+investigation that **built a working prototype** (`prototype/engine.py` 353
+lines, `ask.py` 86, `model.yaml` 129, `definitions.yaml` 22) and scored the
+same 72 prompts against SQL. Start at
+`docs/design/anthropic-report/08_DETAILED_REPORT_FOR_REVIEW.md` (§1–2, 8, 10).
+
+**Its headline result** — the strongest evidence that exists for this plan:
+
+| The 72 prompts | spire today | Prototype |
+|---|---:|---:|
+| correct | **22** | **43** |
+| close (right question, slightly different figure / extra rows) | — | 12 |
+| correctly says the data is not available | 0 | 2 |
+| not right | 50 | 15 |
+| tokens to understand one question | ~85,849 | **~5,900** |
+
+And on **58 prompts it had never seen** (all of which fail in spire): **45
+right, 3 close, 10 not right**. The engine has *no rule for any prompt* —
+adding a record is 5–15 lines in `model.yaml`, no code.
+
+#### Where revision 2 of this plan was wrong — accepted and corrected
+
+| # | This plan said | The report showed | What I verified myself | Correction |
+|---:|---|---|---|---|
+| 1 | baseline **40 answered (56%)** | **22 correct (31%)** — answered ≠ correct: 11 incomplete, 4 wrong, 3 no data | read `03_SCORECARD_72.md`, per-prompt verdicts specific | **§5.1a added; §0 and §8.1 re-based** |
+| 2 | "72 **unseen** prompts" | set 98's header says 20 of 21 repeat existing corpus questions; **6 correct of the 52 genuinely new (12%)** | `prompts/financials/98_…txt` line 7: *"20 of the 21 ask the same question as a prompt already in … different words"* | **§5.1a** |
+| 3 | refusal families only | the worse failure is the **silent drop**: 99 #16/#21 "partially paid" widened to 9,689 (true: 10); #24 PO-matched dropped; #32 foreign-currency dropped | scorecard records 4 **wrong**; `clause_coverage.py` flagged **0 of 4** | **new family F, §5.1b + §8.1** |
+| 4 | "the schema is complete" | half true — **spire declares 24 of Invoice's 100 fields**; two answers said a column "isn't available" for `Description` and `ConversionRate`, both in the saved row | I had measured 23 of 100 reachable — same facts, sharper framing ("declared vs documented") | **§7.3 re-worded** |
+| 5 | §8.2: liability by GL account "behind an opaque href"; reconciliation "needs a bank link" | **both reachable**: `LiabilityDistribution` is on the invoice row; `ReconciledFlag` filters at Oracle | measured: `LiabilityDistribution` = `101.10.22100.000.000.000` on every sampled invoice; `ReconciledFlag=false` → **1,849** = SQL | **§8.2 rewritten; probe's 100.9 "blocked" → "expressible"** |
+| 6 | "`approval_status` is mis-owned (AbsenceEntry)" | **not** — Invoice declares **no** approval filter; `ApprovalStatus` is a field with 4 pod values | KG: `approval_status` owner `['AbsenceEntry']`; Invoice has 0 approval filters, 1 field | **§5.4 corrected** |
+| 7 | "aging bucket operator does not exist" | **aging tools exist** (commit `626d1c9`, G55–G57); 98 #11 is refused because the AR trigger needs "receivable"/"AR" | `git show 626d1c9` — `aggregate_ap_invoice_aging.py`, `aggregate_ar_invoice_aging.py` | **§5.4 corrected** |
+| 8 | "generate an entity spec" as new work | **B1–B3 already exist** (49 entity specs generate the plumbing) — **none covers Payables/Payments/Procurement/Supplier** | `ls specs/entities/*.yaml` = 49, none for Invoice/Payment/PurchaseOrder/Supplier | **§10, §12** |
+| 9 | cited **G24** for payments ↔ bank | G24 is payment-invoice → invoice and is **fixed** | read `G24_no_paymentinvoice_to_invoice_link.md` | **citation fixed in §8.2** |
+| 10 | "estimated 66–70 of 72" | does not add up (assumed all 40 answers were right) | arithmetic re-done on the 22 baseline | **§8.1 re-based to 60–66 correct** |
+
+#### Where the two documents already agreed
+
+Same root cause (a closed list of named shapes); the planner must stay
+deterministic; operations and business terms declared once with sign-off;
+refusals name what is missing; build behind a flag and protect the 410-prompt
+set; **five layers** — their `model.yaml` + measured values + links +
+`engine.py` + `definitions.yaml` **are** L1/L2/L3/L4/L5.
+
+#### Where I push back — three points, and why
+
+| # | Their position | My position | Why |
+|---:|---|---|---|
+| 1 | **Data**: a local snapshot of the data was read (invoices: 99 pages, **6.4 minutes**) | **Filter at Oracle first; the snapshot only as a governed cache** for what REST cannot do (cross-record joins such as invoice lines ↔ schedules) | my probe: `;` is a working AND across fields (verified 5×), `and`/`AND` returns 0, **9,012 attributes are queryable** — so most predicates stay server-side. REST also **applies data security per user**; a shared copy must re-implement it (they list it as unsolved) and has a freshness lag nobody owns |
+| 2 | Option B: *"used only where spire refuses today"* | **"where spire refuses **or** spire is wrong"** — run both, compare, and give the engine the decision on disagreement | the scorecard's 4 **wrong** answers are the worst failures and they *look normal*; Option B as written leaves them all in place |
+| 3 | 9 of 72 prompts returned different row counts across 3 runs; the engine check is the safety net | the **decision** must also be tabled (resolved question → accepted query, reviewed) | the engine checks the query it is given; it cannot make the model write the same query twice. G50–G54 on spire: 5 of 13 flips at temperature 0 |
+
+And one thing both documents leave **unmeasured**: **local deterministic
+synthesis**. Their prototype stops at rows ("spire's answer-writing step was
+not tested"); spire's is 19,194 lines, 3,809 of prompt text, and produced the
+8,246-token error (100 #15). The merged plan must include it and measure it.
+
+### 8.6 The merged position — adopted 2026-12-31
+
+**There is no real choice between the two: they are the same five layers, one
+executed, one specified.** The merged plan takes the prototype's structure and
+the plan's deployment constraints.
+
+| Layer | This plan (rev 2) | Independently built prototype | Merged |
+|---|---|---|---|
+| L1 schema | generate from corpus + pod row shape | `model.yaml` — 16 records, 129 lines | generate; **plus** the fields the pod has and OpenAPI lacks (`DueDate`, `InvoiceStatus`, `ConversionRate`…) |
+| L2 values | measured status vocabularies | "a coded field accepts only values it really contains" | **both**: measured values + the check |
+| L3 paths | generate from 283 FKs + children | declared links, **each tested for duplicates** | generate, **verify on the pod**: payment→invoice 40,097/40,097; hold→invoice 14,624/14,624; invoice→supplier 37,907/37,907; PO→supplier 15,997/15,997; approval→invoice 4,520/4,555 |
+| L4 operators | ~15 operators | `engine.py` — checks + compiles to SQL | **keep the engine shape** (the only working one) |
+| L5 metrics | "curated, signed" | **`definitions.yaml` — 22 lines, already written** | **adopt**: on the 18 SQL-backed prompts, exact match **4 → 10**, with-extra-rows **5 → 14** |
+
+**Adopted from the prototype — as-is:**
+
+| Adopted | Why |
+|---|---|
+| **`definitions.yaml`** — 22 business meanings (outstanding, awaiting approval, approved, partially paid, rejected during approval, approval date, due in the next N days, overdue, unusually long, foreign-currency, percentage paid early, check-N, supplier rows…) | it **is** L5, written and measured; raises exact match 4 → 10 of 18 |
+| **The six engine checks** (§9.7) — stated condition must be applied, coded value must occur, type match, no currency mixing, no per-row figure as a group total, link tested for duplicates | they are the answer to the **silent-drop** family; 11 prompts would have been wrong without them |
+| **The verdict taxonomy** — correct / close / right refusal / incomplete / wrong / no data / refused | replaces a binary "answered" |
+| **Truth by SQL**, including its two corrections to the *source* SQL (status `COMPLETED` never occurs; `WFAPPROVED` 1,356 invoices omitted) and one to spire's register (supplier 1252: 85 vs 1,346) | a confidence level no earlier measurement had |
+| **The link-integrity table** (above) | evidence for the generated path graph |
+| **The measured data fact** that PO links are mostly on **invoice lines** (12,382 orders) not the header (567) | it changes what "PO vs invoice" means for 3 of the 15 remaining failures |
+| **The phrasebook-vs-language table**, incl. "saying nothing vs reading the wrong sentence" | it names the two moves the model actually has (§7 of `ANALOGY_AND_ROOT_CAUSE.md`) |
+
+**The holistic invariant — must not be lost in the merge** (the sponsor's
+standing requirement):
+
+> **The engine carries no rule for any prompt. Capability grows by
+> declarations, never by code.** Adding a record is 5–15 lines in the record
+> list; adding a field is a declaration; adding a meaning is one line in
+> `definitions.yaml` with a signature. **The only hand-written text allowed to
+> grow is the meaning list — and it is the one thing an SME signs.**
+>
+> If a prompt needs something not declared, the refusal names the declaration
+> to add (a one-row work item). What would break the goal — and must be
+> rejected in review — is any table of `prompt → query` examples compiled into
+> the engine, or a per-prompt regex. Neither document proposes that.
+
+**Sequenced plan after the merge** (replaces the order in §12):
+
+| Step | Action | Why first |
+|---|---|---|
+| 0 | **Agree the 22 meanings**, one owner, signed | cheap; raises exact match 4 → 10/18; needed under every option |
+| 1 | **Re-score the 72 with the verdict taxonomy** (baseline **22 correct**) and the 410-prompt set as the gate | an honest baseline before any build |
+| 2 | **Engine inside spire in shadow mode** — both answers computed, **disagreement routed to the engine where it is right** | fixes the 4 **wrong** answers, not only the refusals |
+| 3 | **Generate the schema / values / paths** (L1–L3) and retire the 1.1 MB prose rule book | removes the maintenance engine (`parser.py` 76 regexes, 19 repairs) |
+| 4 | **Widen record by record**; settle freshness + access rights before replacing any existing path | per record, not a rewrite; the 410 set is the gate |
+
 ---
 
 ## 9. Proposed design — five layers, two generated, two curated, one engine
@@ -467,7 +620,7 @@ The three findings that change the plan:
 | **L2 Vocabulary** | per-resource **field synonyms** (`vendor` → `Supplier`), value vocabularies (`closed` → the inactive set), record-type resolution | a few hundred rows | generated (LOVs) + curated aliases | small |
 | **L3 Path graph** | which entity reaches which, via which key; cross-entity filter traversal; declared join keys across module/application boundaries | from 283 Payables FKs + child paths + `pod_probe_constraints` | **generated** | script |
 | **L4 Operators** | `filter`, `list`, `count`, `sum`, `avg`, `min/max`, `group_by`, `rank(top n)`, `ratio`, `period_over_period`, `derived_duration`, `bucket`, `compare(a,b,key)`, `having` | **~15 operators for all modules** | **curated once** | human, rarely |
-| **L5 Metrics** | "outstanding", "overdue", "aging bucket", "spend", "early payment %" — each a definition on an entity and a date field | ~20–40 for Payables+AR | **curated once per concept** | human, SME-signed |
+| **L5 Metrics** | "outstanding", "overdue", "aging bucket", "spend", "early payment %" — each a definition on an entity and a date field. **Already written as 22 lines in the independent prototype's `definitions.yaml`** (outstanding, awaiting approval, approved, partially paid, rejected during approval, approval date, due in the next N days, overdue, unusually long, foreign-currency, percentage paid early, check-N, supplier rows …) | ~20–40 for Payables+AR | **curated once per concept** | human, SME-signed |
 
 ### 9.2 Generate vs curate — the rule
 
@@ -523,6 +676,27 @@ The refusal is then a **one-row work item**, not a code investigation — which 
 
 This is the direct answer to G50–G54: a decision that can be tabled is tabled; the model is never asked the same question twice.
 
+### 9.7 The engine's six checks — adopted from the independent prototype
+
+The prototype's engine (`docs/design/anthropic-report/prototype/engine.py`) is
+353 lines and holds **no rule for any prompt**. What it does hold is six
+general checks, and they are the answer to the **silent-drop** family (§5.1b):
+
+| Check | What it prevents | Measured effect |
+|---|---|---|
+| **A stated condition must be applied** | the model states a condition and leaves it out of the query | in the prototype's first run this happened on **at least 11 prompts**; the check rejects the query and the model retries (up to 2 more tries) |
+| **A coded field accepts only values it really contains** | empty answers from an invented status | an invented value cannot be sent |
+| **Types cannot be compared across** (text / number / date) | silently wrong filters | one harder question gave wrong quarters until this was added |
+| **Money is split by currency** | meaningless cross-currency totals | the engine adds the currency split itself |
+| **A per-row figure cannot pass as a group total** | wrong totals | requires `sum(...)` or starting from the record that holds the amount |
+| **Links are tested for duplicates** | double counting | "payment ↔ invoice 40,097 of 40,097", "approval → invoice 4,520 of 4,555" |
+| **If the subject is not in the record list, say so** | showing something else instead | a correct refusal beats a wrong answer |
+
+What the check **cannot** catch, and this plan is honest about it: **a condition
+the model never states at all**. The only defence there is the meaning list
+(a phrase like "partially paid" is a declared meaning, so it cannot be silently
+widened — §5.1b's 99 #16 disappears when the meaning is declared).
+
 ---
 
 ## 10. Alternatives considered and rejected
@@ -530,11 +704,14 @@ This is the direct answer to G50–G54: a decision that can be tabled is tabled;
 | Alternative | Why rejected | Evidence |
 |---|---|---|
 | **Keep fixing per-prompt** | 49 gaps closed → 5 new ones found in the same round's last measurement | §6 |
-| **Skill per prompt** (the new-spire PoC) | same shape as spire, smaller: 9 hand-built skills; a 56% answer rate on unseen prompts is the real number | §5, §8.1 |
+| **Skill per prompt** (the new-spire PoC) | same shape as spire, smaller: 9 hand-built skills; the real baseline is **22 correct of 72 (31%)**, not "9 of 9" | §5, §5.1a |
 | **LLM writes the plan freely** | rejected in spire's own assessment §A5.2; measured flips 5/13 at temperature 0 | `docs/design/ARCHITECTURE.md` §A5 |
 | **Rebuild everything in new-spire** | throws away 277 test files, the guard corpora, the hallucination guard, 361 guard tests | §4.1, §4.3 |
 | **Hand-curate the whole schema** | 11,547 attributes cannot be curated; must be generated | §9.2 |
 | **Route everything to SQL** | violates the standing no-SQL-at-runtime rule; SQL is investigation-only | `docs/design/ARCHITECTURE.md` §A2 |
+| **Let the model write SQL directly** | nothing to validate it against — **the check is where the safety came from** (11 silent drops caught) | §8.5, §9.7 |
+| **A semantic-layer product** | still needs the same 22 business meanings; no mapping exists to Fusion's 9,012 queryable attributes | §8.6 |
+| **A local snapshot as the system of record** | 6.4 minutes to load invoices; access rights and freshness unsolved; REST applies per-user data security | §8.5 push-back 1 |
 
 ---
 
@@ -618,9 +795,9 @@ Legend — **Outcome**: `A` = answered, otherwise the refusal flavour. **Family*
 | 6 | Compare AP invoice amounts with their corresponding accounted amounts in General Ledger. | `unsupported_operation` | D | OP `compare` on `invoiceLines.LineAmount` (declare the basis) |
 | 7 | Show supplier invoices with their accounting period, ledger name, account combination, and accounting status. | A | — | — |
 | 8 | Identify AP invoices that have been validated but are not yet transferred to General Ledger. | `unsupported_filter` | B | ALIAS ownership (`status` → Invoice, declared correctly) |
-| 9 | Summarize AP liability balances by General Ledger liability account. | `unsupported_operation` | A + data path | MET `liability` + OP `group_by`; **liability side lives on `invoiceDistributions` behind an opaque href** (§8.2) |
+| 9 | Summarize AP liability balances by General Ledger liability account. | `unsupported_operation` | A | MET `liability` + OP `group_by` on **`LiabilityDistribution`** — the column is **on the invoice row** (measured §8.2); no child path needed |
 | 10 | Which accounting periods contain AP invoices that have not been fully accounted? | `unsupported_operation` | A | OP `group_by` (accounting period) |
-| 11 | Compare AP payments with corresponding bank statement transactions and identify unmatched payments. | `unsupported_operation` | D | **NOT closable** — no FK payments ↔ bank transactions (G24); heuristic only |
+| 11 | Compare AP payments with corresponding bank statement transactions and identify unmatched payments. | `unsupported_operation` | D | **NOT closable** — no join key found payments ↔ bank transactions (not G24 — see §8.2); heuristic only |
 | 12 | Show supplier payments with payment dates, bank account details, reconciliation status, and payment amounts. | A | — | — |
 | 13 | Which AP payments have been issued but are not yet reconciled with bank statements? | A | — | — |
 | 14 | Summarize outstanding AP payments by payment bank account and currency. | `unsupported_operation` | A | OP `group_by` (two dimensions) + `sum` |
@@ -640,32 +817,38 @@ Legend — **Outcome**: `A` = answered, otherwise the refusal flavour. **Family*
 | E — out of scope | 1 | 0 |
 | **Refusals** | **31** | **26–30** |
 | Error — synthesis length | 1 | 1 |
-| **Projected answer rate** | **40/72 today** | **66–71 / 72 (92–99%)** |
+| **F — silent drop** (4 wrong *answers*, not refusals — §5.1b) | 4 | 4 |
+| **Projected correctness** | **22/72 correct today (31%)** | **60–66 / 72** |
 
 ---
 
 ## 12. Phased plan, effort, definition of done
 
+**Re-sequenced 2026-12-31 to adopt the merged position (§8.6) and the corrected baseline (§5.1a).**
+
 | Phase | Work | Deliverable | Effort | Gate to next |
 |---|---|---|---|---|
-| **0** | Freeze the benchmark: the 72 prompts + the scoring script + SQL truth where supplied. Then **prove the model on paper** against these exact 72 — a table `prompt × family × declaration needed × closable?` — before one line of code | the 72 prompts scored reproducibly; a baseline number (40/72); the on-paper proof that ~10–15 curated declarations close ~26–30 of the 31 refusals | 2–3 days | baseline reproducible by someone else; the on-paper table checked by the Sr PE |
-| **1** | **L1 + L2** for Payables, generated from the corpus | one generated Payables pack: resources, attributes, FKs, child paths, filterable/sortable, quirks, synonyms | ~1 window | pack covers the 11,503 columns with 0 hand-typed rows |
-| **2** | **L3 path graph** + the alias table (§6.2's `by_supplier_name`) | generated paths; curated aliases | ~1 window | the 10 family-B prompts plan without new code |
-| **3** | **L4 operators + L5 metrics** (the curated core) | ~15 operators, ~20–30 metrics, each cited | ~1–2 windows | the 14 family-A prompts plan without new code |
-| **4** | **Compile + validate**: query tree → steps; refusal names the missing row; local answer templates | the new plan path, behind a flag | ~1–2 windows | flag-on ≥ 66/72; flag-off unchanged |
-| **5** | **Swap and measure**: run 98–100 + the 410-set | comparison table, drift check, stability contract 13/13 | 1 window | ≥ 66/72, 0 wrong answers, no regression on the 410 |
-| **6** | **Roll out**: regenerate the pack for Receivables, GL, Payments, then a second application | same builder, no new code | per module | one prompt per module answers with no new code |
+| **0a** | **Agree the 22 business meanings** (`definitions.yaml`), one owner, signed | one signed page; exact match on the 18 SQL prompts goes **4 → 10** | ~1 day | an SME has signed each line; the 18 SQL prompts re-scored |
+| **0b** | **Re-score the 72 with the verdict taxonomy** (correct / close / right refusal / incomplete / wrong / no data / refused) + freeze a scoring script; keep the 410-prompt set as the gate | a reproducible baseline of **22 correct / 72**, and a gate that fails on any regression | 2–3 days | baseline reproducible by someone else |
+| **1** | **L1 + L2** for Payables, generated from the corpus **and the pod's row shape** | one generated pack: resources, attributes (100 on invoices, not 93), typed values, FKs, child paths, filterable flags, pod quirks | ~1 window | 0 hand-typed rows; the 7 missing invoice attributes included |
+| **2** | **L3 path graph** (random from 283 FKs + children, **each verified on the pod**) + the alias table (`by_supplier_name → supplier`) | generated paths, duplicate-tested | ~1 window | the 10 family-B prompts plan without new code |
+| **3** | **L4 operators + L5 meanings** — the prototype's `engine.py` shape (353 lines) + the six checks (§9.7) | engine + meanings inside spire, **behind a flag** | ~1–2 windows | a stated condition can no longer be dropped: 0 of the 4 wrong answers remain |
+| **4** | **Shadow mode**: both paths compute; **disagreement routed to the engine where it is right** | comparison table per prompt; the 4 wrong answers corrected | 1 window | ≥ 60/72 correct, 0 wrong, no regression on the 410 |
+| **5** | **Widen record by record**; settle **freshness + access rights** before replacing any existing path (Oracle filter first, snapshot only as a governed cache) | per-record adoption with the 410-set as gate | per record | one prompt per module answers with no new code |
+| **6** | **Roll out** to Receivables, GL, Payments; then a second application | same builder, no new code | per module | same builder only |
 
 **Definition of done, in numbers**
 
 | Criterion | Target |
 |---|---|
-| The 72 unseen prompts | **≥ 66 answered (92%)**, **0 wrong answers** |
-| Remaining refusals | each named: an out-of-scope layout, a missing pod link, or a specific declaration to add |
+| The 72 prompts, **correct** (not merely answered) | **≥ 60 correct**, and **0 wrong answers** (today 22 correct / 4 wrong) |
+| The 58-prompt unseen draws (all fail in spire today) | ≥ 45 right, as the prototype measured |
+| Remaining refusals | each named: an out-of-scope layout, a missing join key, or a specific declaration to add |
 | The 410-prompt regression set | no answer that was correct becomes wrong |
-| Stability contract (13 BIP prompts × 3 cold parses) | **13/13 stable** (today 8/13) |
+| Stability contract (13 BIP × 3 cold parses; 9 of 72 prompts varied in the prototype) | **13/13 stable**, and a tabled decision for any repeat |
 | Adding a capability | **one declaration**, not seven edits |
 | Answer length error | **0** (local synthesis) |
+| Silent drops | **0** — the check rejects any stated-but-unapplied condition |
 
 **How success is measured and who signs.** The 72-prompt scoreboard is the headline; every refusal is classified with a named closer; every metric in L5 carries the definition and the date field it uses, signed by the sponsor (or an SME).
 
@@ -825,7 +1008,17 @@ grep "stage=parse in=" evidence/w28_set*_verbose.log | awk '…'  # avg 85,849 i
 |---|---|
 | "190 MCP tools" | **253** — my count matched only `async def search_*`; the decorated surface is 253 |
 | "`parser.py` is 4,712 lines / 67 regexes" | **5,571 lines / 76 `re.compile`** today (4,712 / 67 was the G7 measurement of 2026-12-25) |
-| "9 of 9 prompts work" (new-spire) | those 9 were hand-built to match; the **real** unseen-prompt number is **40 of 72 (56%)** — §5.1 |
+| "9 of 9 prompts work" (new-spire) | those 9 were hand-built to match; the real baseline is **22 correct of 72 (31%)** — §5.1a |
+| baseline "40 answered (56%)" | **22 correct (31%)** — answered ≠ correct: 11 incomplete, 4 wrong, 3 no data — §5.1a |
+| "72 unseen prompts" | set 98 repeats 20 of 21; on the **52 new** prompts **6 are correct (12%)** — §5.1a |
+| "refusals are the failure" | the **4 wrong answers** (silent drops) are worse — §5.1b, family F |
+| "liability by GL account is behind an opaque href" | **`LiabilityDistribution` is on the invoice row** (measured) — §8.2 |
+| "reconciliation needs a bank link" | **`ReconciledFlag` filters at Oracle** (1,849 = SQL) — §8.2 |
+| "`approval_status` is mis-owned (AbsenceEntry)" | Invoice declares **no** approval filter; `ApprovalStatus` is a field with 4 values — §5.4 |
+| "aging bucket operator does not exist" | **aging tools exist** (`626d1c9`, G55–G57); 98 #11 is a trigger-word defect — §5.4 |
+| G24 cited for payments ↔ bank | G24 is payment-invoice → invoice (fixed); payments ↔ bank is still **no join key** — §8.2 |
+| estimated "66–70 of 72" | re-based on the 22-correct baseline: **60–66 correct** — §8.1 |
+| "generate an entity spec" as new work | **49 entity specs already exist** (`specs/entities/*.yaml`), none for Payables — §10, §12 |
 
 ---
 
@@ -843,7 +1036,88 @@ grep "stage=parse in=" evidence/w28_set*_verbose.log | awk '…'  # avg 85,849 i
 | **defect-shaped refusal** | a refusal where the entity already declares the capability under another name |
 | **capped scan** | a read limited by a page/scan cap; its total is a sample, not the population |
 | **stability contract** | same prompt, three cold parses → same decision |
+| **silent drop** | a condition the prompt stated that was not applied — the answer looks normal and is wrong (family F) |
+| **business meaning** | a line in `definitions.yaml`: what "outstanding", "awaiting approval", "partially paid" mean — signed by an SME, not a prompt rule |
+| **shadow mode** | both paths answer; the engine wins on disagreement — how the merged plan replaces nothing until it is proven |
 
 ---
 
-*End of proposal. No code has been written for this plan. Approval sought for Phase 0 (freeze the 72-prompt benchmark) and the definition of done in §12.*
+## 17. Merge sheet — two independent solutions, one design
+
+**Source:** `docs/design/anthropic-report/05_MERGE_SHEET.md` (in spire) proposed
+this structure; the table is completed here with the settled decisions.
+
+| Decision | FIX_PLAN (this document, rev 3) | Independent report | **Merged choice (adopted 2026-12-31)** |
+|---|---|---|---|
+| Starting score | 40 answered (rev 2) → **22 correct (31%)** | 22 correct, from logs | **22 correct / 72** — the verdict taxonomy, not "answered" |
+| Main cause | missing operators + paths | those **plus** few declared fields (24 of 100) and dropped conditions | **both** — closed list of named shapes **+** declared-field gap **+** silent drops |
+| First build step | generate schema + vocabulary | **agree the meanings first**; then stop silent wrong answers | **agree the 22 meanings (Phase 0a)**; re-score (0b); engine in shadow mode (4) |
+| Where field definitions come from | generated from the corpus | extend spire's entity specs from Oracle's description | **generated from the corpus + the pod row shape** (100 invoice attrs, not 93); B1's 49 specs as the base — add Payables |
+| How filters work | aliases + links | any declared field, operator and value | **any declared field × operator × measured value**; `;` = AND (verified) |
+| Totals and groups | ~15 operators + metrics | one engine + business terms | **one engine (`engine.py`, 353 lines) + the 22 meanings** |
+| Links | generated from FKs | declared and **verified on the pod** | **generate, then verify** (payment→invoice 40,097/40,097 …) |
+| Model's role | chooses from declared options; first choice saved | chooses from declared options; lists every condition | **both**: declared options **+** the six checks **+** a tabled/resolved decision for repeatability |
+| Offline testing | not covered (rev 2) | existing logs + replay (B3) | **adopt**: replay + the 410 set + new unseen draws |
+| Main target | ≥ 66 of 72 also 0 wrong | 0 silent wrong answers; set the number after Phase 0 | **≥ 60 correct, 0 wrong** (today 22 / 4) |
+| Guard against over-fitting | re-run the 410 set | 410 set **plus** new unseen prompts | **both** |
+| Data source | not stated (rev 2) | local snapshot (6.4 min for invoices) | **Oracle filter first**; snapshot only as a governed cache — and settle access rights + freshness before any replacement |
+
+**The scoring of the two solutions, filled in honestly.** The
+`05_MERGE_SHEET.md` leaves this blank for someone other than the authors; this
+is my reading of it, from the evidence on file (0 = not covered, 1 = partly,
+2 = covered with evidence):
+
+| Question | FIX_PLAN (rev 3) | Independent report |
+|---|---:|---:|
+| Claims backed by code, logs or data? | 2 | 2 |
+| Prevents silent wrong answers? | 1 (check added from the report) | 2 |
+| Says what each of the 72 prompts needs? | 2 (§11, all 72) | 2 (§04_CAUSE_MAP_50) |
+| Adding a capability takes one declaration? | 2 | 2 |
+| Reuses what spire already has? | 2 (rev 2 scored low here — corrected §10) | 1 |
+| Can each phase be tested and stopped? | 2 | 1 (phases not laid out) |
+| Says what cannot be solved, with proof? | 2 (rev 3: boundary narrowed, every row measured) | 2 |
+
+---
+
+## 18. Source documents and their paths
+
+**This plan's own family (new-spire):**
+
+| File | What it is |
+|---|---|
+| `/home/bhagavan/aura/new-spire/docs/design/FIX_PLAN_FRAMEWORK.md` | **this document** |
+| `/home/bhagavan/aura/new-spire/docs/design/ANALOGY_AND_ROOT_CAUSE.md` | the root cause in plain language (the dictionary/phrasebook, the seven hands, the photocopier) |
+| `/home/bhagavan/aura/new-spire/docs/design/PROBE_HOLISTIC_QUERIES.md` | the probe: 24 family-A/B refusals as predicates over the generated schema |
+| `/home/bhagavan/aura/new-spire/docs/design/probe_holistic_results.json` | the probe's machine-readable result (24 rows) |
+| `/home/bhagavan/aura/new-spire/scripts/probe_holistic_queries.py` | the probe itself (re-runnable) |
+| `/home/bhagavan/aura/new-spire/docs/design/REST_AI_APP_DESIGN.md` | the earlier REST-only design (background) |
+
+**The independent review (spire, read-only):**
+
+| File | What it is |
+|---|---|
+| `docs/design/anthropic-report/08_DETAILED_REPORT_FOR_REVIEW.md` | full report — **start here**, §1–2, 8, 10 |
+| `docs/design/anthropic-report/07_ROOT_CAUSE_AND_PROTOTYPE.md` | the short version |
+| `docs/design/anthropic-report/03_SCORECARD_72.md` | how spire's 72 answers were scored (**22 correct**) |
+| `docs/design/anthropic-report/04_CAUSE_MAP_50.md` | what each failed prompt needs |
+| `docs/design/anthropic-report/01_REVIEW_OF_FIX_PLAN.md` | its review of this plan (8 corrections — all accepted, §8.5) |
+| `docs/design/anthropic-report/02_PROPOSED_PLAN.md` | its proposal |
+| `docs/design/anthropic-report/05_MERGE_SHEET.md` | the merge structure (§17 completes it) |
+| `docs/design/anthropic-report/06_EVIDENCE_ALREADY_RECORDED.md` | which fields already hold values in saved rows |
+| `docs/design/anthropic-report/prototype/engine.py` | the engine, 353 lines, **no prompt rules** |
+| `docs/design/anthropic-report/prototype/ask.py` | question → query, 86 lines |
+| `docs/design/anthropic-report/prototype/model.yaml` | the record list — 16 records, 129 lines |
+| `docs/design/anthropic-report/prototype/definitions.yaml` | **the 22 business meanings** |
+| `docs/design/anthropic-report/prototype/results_72.csv`, `results_unseen.csv` | per-prompt prototype results |
+| `docs/design/anthropic-report/prototype/fetch.py`, `build.py`, `judge.py` | the data copy, the builder, the SQL scorer |
+
+All spire paths above are relative to `/home/bhagavan/aura/spire/` (§14.0).
+Copies of this document's family also sit in
+`/home/bhagavan/aura/spire/docs/fusion_applications/gaps/`.
+
+---
+
+*End of proposal (revision 3, 2026-12-31 — merged with the independent
+report). No code has been written for this plan. Approval sought for Phase 0a
+(agree the 22 meanings), 0b (re-score the 72), and the definition of done in
+§12.*

@@ -1,0 +1,177 @@
+# Cross-review and adoption — two independent solutions, one design
+
+**Date:** 2026-12-31 · **Status:** adopted · **Scope:** the spire fix plan
+**Read this first.** It is the one-page record of: what the independent report
+found, where my plan was wrong and how it is corrected, what I push back on, the
+holistic invariant, and the file list. The full argument is in
+`FIX_PLAN_FRAMEWORK.md` (§8.5, §17); the plain-language version is in
+`ANALOGY_AND_ROOT_CAUSE.md`.
+
+---
+
+## 1. What the independent report is
+
+**Path:** `/home/bhagavan/aura/spire/docs/design/anthropic-report/` (spire,
+read-only). Start at `08_DETAILED_REPORT_FOR_REVIEW.md` (§1–2, 8, 10), or the
+short version `07_ROOT_CAUSE_AND_PROTOTYPE.md`.
+
+It reached the **same root cause** as the fix plan, and did what the plan had
+only argued: **built a working prototype** — a 353-line query engine with **no
+rule for any prompt**, a 16-record model (129 lines), and a **22-line list of
+business meanings** — then scored the same 72 prompts against SQL.
+
+| The 72 prompts | spire today | Prototype |
+|---|---:|---:|
+| correct | **22** | **43** |
+| close (right question, slightly different figure / extra rows) | — | 12 |
+| correctly says the data is not available | 0 | 2 |
+| not right | 50 | 15 |
+| tokens to understand one question | ~85,849 | **~5,900** |
+
+And on **58 prompts it had never seen** (all fail in spire): **45 right, 3
+close, 10 not right**. Adding a record costs 5–15 lines in the record list —
+**no code**.
+
+---
+
+## 2. Where my plan was wrong — accepted and corrected (10 items)
+
+| # | My plan said | The report showed | What I verified myself | Fixed in |
+|---:|---|---|---|---|
+| 1 | baseline **40 answered (56%)** | **22 correct (31%)** — answered ≠ correct (11 incomplete, 4 wrong, 3 no data) | read `03_SCORECARD_72.md` — per-prompt verdicts are specific | §0, §5.1a, §8.1 |
+| 2 | "72 **unseen** prompts" | set 98 repeats **20 of 21**; on the **52 new** prompts **6 correct (12%)** | set 98's own header, line 7 | §5.1a |
+| 3 | studied the **refusals** | the worse failure is the **silent drop** — 99 #16/#21 "partially paid" widened to 9,689 (true 10); #24 PO-matched dropped; #32 foreign-currency dropped | scorecard marks all four **wrong**; `clause_coverage.py` flagged **none** | §5.1b, family F |
+| 4 | "the schema is complete" | half true — **spire declares 24 of Invoice's 100 fields** | I had measured 23 of 100 reachable — same facts, better framing ("declared vs documented") | §7.3 |
+| 5 | "liability by GL account is behind an opaque href" | **`LiabilityDistribution` is on the invoice row** | measured: `101.10.22100.000.000.000` on every sampled invoice (200 OK) | §8.2, probe §4.5 |
+| 6 | "reconciliation needs a bank link" | **`ReconciledFlag` filters at Oracle** | measured: `ReconciledFlag=false` → **1,849** = SQL; `true` → 6,638 | §8.2, probe §4.5 |
+| 7 | "`approval_status` is mis-owned (AbsenceEntry)" | Invoice declares **no** approval filter; `ApprovalStatus` is a field with 4 values | KG: owner `['AbsenceEntry']`; Invoice has 0 approval filters | §5.4 |
+| 8 | "no aging bucket **operator**" | **aging tools exist** (`626d1c9`, G55–G57); 98 #11 is a **trigger-word** defect | `git show 626d1c9` — `aggregate_ap_invoice_aging.py` etc. | §5.4 |
+| 9 | cited **G24** for payments ↔ bank | G24 is payment-invoice → invoice and is **fixed** | read `G24_…md` | §8.2 |
+| 10 | "generate an entity spec" as new work | **49 entity specs already exist** (`specs/entities/*.yaml`), **none for Payables** | `ls specs/entities/` = 49 | §10, §12 |
+
+Also re-based: my "66–70 of 72" estimate did not add up (it assumed all 40
+answers were right) → **22 correct today, an estimated 60–66 correct**.
+
+---
+
+## 3. What I adopted from the report — as-is
+
+| Adopted | Why |
+|---|---|
+| **`definitions.yaml` — 22 business meanings** | it **is** the missing metric layer, written and measured: on the 18 SQL-backed prompts **exact match 4 → 10**, with-extra-rows 5 → 14 |
+| **The six engine checks** | they are the answer to the silent-drop family: (a) a stated condition must be applied — **caught on 11 prompts**; (b) a coded value must really occur; (c) types cannot be compared; (d) no currency mixing; (e) a per-row figure is not a group total; (f) links are duplicate-tested |
+| **The verdict taxonomy** | correct / close / right refusal / incomplete / wrong / no data / refused — replaces a binary "answered" |
+| **Truth by SQL** — incl. two errors it found in the *source* SQL (status `COMPLETED` never occurs; `WFAPPROVED` 1,356 invoices omitted) and one in spire's register (supplier 1252: 85 vs 1,346) | confidence nothing earlier had |
+| **The link-integrity table** | payment→invoice 40,097/40,097 · hold→invoice 14,624/14,624 · invoice→supplier 37,907/37,907 · PO→supplier 15,997/15,997 · approval→invoice 4,520/4,555 |
+| **PO links are mostly on invoice lines** — 12,382 orders vs **567** on the header | changes what "PO vs invoice" means for 3 of the 15 remaining failures |
+| **Cost + stability measurements** | 5,900 vs 85,849 tokens; 9 of 72 varied across 3 runs |
+
+---
+
+## 4. Where I push back — three points
+
+| # | Their position | Mine | Why |
+|---:|---|---|---|
+| 1 | **data**: a local snapshot (invoices **6.4 minutes**, 99 pages) | **filter at Oracle first**; the snapshot only as a governed cache for what REST cannot do (invoice lines ↔ schedules) | `;` is a working AND across fields (verified 5×); `and` returns 0; **9,012 attributes are queryable**. REST also applies **per-user data security** — a shared copy must re-implement it (they list it unsolved) and has a freshness lag nobody owns |
+| 2 | Option B: *"use the engine only where spire refuses"* | **where spire refuses **or** is wrong** — run both, compare, let the engine decide on disagreement | the 4 **wrong** answers look normal; Option B leaves all 4 in place |
+| 3 | 9 of 72 varied across 3 runs; the engine check is the safety net | the **decision** must also be tabled (resolved question → accepted query, reviewed) | the engine checks the query it is given; it cannot make the model write the same query twice (spire: 5 of 13 flips at temp 0) |
+
+Both documents also leave **local deterministic synthesis** unmeasured: their
+prototype stops at rows; spire's synthesis is 19,194 lines and produced the
+8,246-token error (100 #15). The merged plan must include and measure it.
+
+---
+
+## 5. The holistic invariant — the thing the merge must not lose
+
+> **The engine carries no rule for any prompt. Capability grows by
+> declarations, never by code.** Adding a record is 5–15 lines in the record
+> list; adding a field is a declaration; adding a meaning is one line in
+> `definitions.yaml` with a signature.
+>
+> **The only hand-written text allowed to grow is the meaning list — and it is
+> the one thing an SME signs.** A prompt that needs something undeclared gets a
+> refusal naming the declaration to add (a **one-row work item**).
+>
+> What would break the goal — and must be **rejected in review** — is any table
+> of `prompt → query` examples compiled into the engine, or a per-prompt regex.
+> Neither document proposes that.
+
+Evidence it holds: the prototype's `engine.py` (353 lines) says *"no prompt
+text, no rule for a prompt"*; adding Tax lines and collections data points
+during the work took **a few lines in the record list and no code**; correct
+answers went **22 → 43** on the same 72 prompts.
+
+**Sequenced plan after the merge** (replaces the order in `FIX_PLAN_FRAMEWORK.md`
+§12):
+
+| Step | Action | Why first |
+|---|---|---|
+| 0a | **Agree the 22 meanings**, one owner, signed | cheap; exact match 4 → 10 of 18; needed under every option |
+| 0b | **Re-score the 72 with the verdict taxonomy** (baseline **22 correct**) + the 410-prompt set as the gate | an honest baseline before any build |
+| 1 | **Engine inside spire in shadow mode** — both answers computed, **disagreement routed to the engine where it is right** | fixes the 4 **wrong** answers, not only the refusals |
+| 2 | **Generate schema / values / paths** (L1–L3) and retire the 1.1 MB prose rule book | removes the maintenance engine (76 regexes, 19 repairs) |
+| 3 | **Widen record by record**; settle freshness + access rights before replacing any existing path | per record, not a rewrite; the 410 set is the gate |
+
+**Definition of done:** ≥ **60 correct** of 72 (today 22), **0 wrong answers**
+(today 4), 0 silent drops, the 410-set unchanged, stability 13/13, adding a
+capability = **one declaration**.
+
+---
+
+## 6. Files — every path
+
+**This family (new-spire, `master`, PR #4):**
+
+| File | What it is |
+|---|---|
+| `/home/bhagavan/aura/new-spire/docs/design/FIX_PLAN_FRAMEWORK.md` | the plan (revision 3, merged) — §8.5 cross-review, §17 merge sheet, §5.1a/5.1b the corrected baseline and silent drops, §9.7 the six checks, §18 sources |
+| `/home/bhagavan/aura/new-spire/docs/design/CROSS_REVIEW_AND_ADOPTION.md` | **this document** |
+| `/home/bhagavan/aura/new-spire/docs/design/ANALOGY_AND_ROOT_CAUSE.md` | the root cause in plain language |
+| `/home/bhagavan/aura/new-spire/docs/design/PROBE_HOLISTIC_QUERIES.md` | the probe of the 24 family-A/B refusals (+ §4.5 correction) |
+| `/home/bhagavan/aura/new-spire/docs/design/probe_holistic_results.json` | probe result, 24 rows |
+| `/home/bhagavan/aura/new-spire/scripts/probe_holistic_queries.py` | the probe (re-runnable) |
+| `/home/bhagavan/aura/new-spire/docs/design/REST_AI_APP_DESIGN.md` | the earlier REST-only design (background) |
+
+**The independent report (spire, read-only; all relative to
+`/home/bhagavan/aura/spire/`):**
+
+| File | What it is |
+|---|---|
+| `docs/design/anthropic-report/08_DETAILED_REPORT_FOR_REVIEW.md` | full report — start here (§1–2, 8, 10) |
+| `docs/design/anthropic-report/07_ROOT_CAUSE_AND_PROTOTYPE.md` | short version |
+| `docs/design/anthropic-report/03_SCORECARD_72.md` | how spire's 72 answers were scored (22 correct) |
+| `docs/design/anthropic-report/04_CAUSE_MAP_50.md` | what each failed prompt needs |
+| `docs/design/anthropic-report/01_REVIEW_OF_FIX_PLAN.md` | its review of this plan (the 8 corrections) |
+| `docs/design/anthropic-report/02_PROPOSED_PLAN.md` | its proposal |
+| `docs/design/anthropic-report/05_MERGE_SHEET.md` | the merge structure (§17 completes it) |
+| `docs/design/anthropic-report/06_EVIDENCE_ALREADY_RECORDED.md` | fields that already hold values |
+| `docs/design/anthropic-report/prototype/engine.py` | the engine, 353 lines |
+| `docs/design/anthropic-report/prototype/ask.py` | question → query, 86 lines |
+| `docs/design/anthropic-report/prototype/model.yaml` | 16 records, 129 lines |
+| `docs/design/anthropic-report/prototype/definitions.yaml` | the 22 business meanings |
+| `docs/design/anthropic-report/prototype/results_72.csv`, `results_unseen.csv` | per-prompt results |
+| `docs/design/anthropic-report/prototype/fetch.py`, `build.py`, `judge.py` | data copy, builder, SQL scorer |
+
+**Copies in spire:** `/home/bhagavan/aura/spire/docs/fusion_applications/gaps/`
+(this family's five files).
+
+**Evidence on spire (cited by both):**
+
+| File | What it holds |
+|---|---|
+| `evidence/w28_set98_verbose.log`, `evidence/w28_set99_verbose.log`, `evidence/w28_set100_verbose.log` | the 72-prompt run (Window 28) |
+| `prompts/financials/98_financials_advcollections_queries.txt`, `99_financials_ap_queries.txt`, `100_financials_cross_module_ap.txt` | the 72 prompts |
+| `evidence/w27_all_44_92.log` | the 410-prompt run |
+| `docs/fusion_applications/gaps/CLOSE-OUT_REPORT_2026-12-30.md`, `HUNTING_PLAN.md` §12 | the 49-gap round, 10 seam families |
+| `docs/fusion_applications/gaps/G5_…`, `G7_…`, `G50_…`–`G54_…`, `G55_…`–`G57_…`, `G24_…` | stability, repair layer, the five flips, aging tools, the fixed link |
+| `src/spire/nl_parser/parser.py` (5,571 lines), `nl_parser/context/**` (143 files), `planner/registries.py`, `mcp_server/server.py` (253 tools) | the code under discussion |
+| `src/spire/nl_parser/clause_coverage.py` | the existing silent-drop guard — flags 0 of the 4 wrong answers |
+| `src/spire/nl_parser/fin_reference.py:464` | fetches `ReconciledFlag`, never declared |
+| `specs/entities/*.yaml` (49) | the existing entity specs — **none for Payables** |
+| `docs/design/ARCHITECTURE.md` §A2–A5 | the KG-as-planner ruling and the assessment |
+
+---
+
+*End of cross-review. Adopted 2026-12-31. No code has been written for this
+plan; the prototype in the report is read-only evidence.*
