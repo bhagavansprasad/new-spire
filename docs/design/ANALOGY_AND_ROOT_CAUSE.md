@@ -19,8 +19,10 @@ columns, 283 foreign keys, 548 REST resources, 168,705 pod columns. What it
 built with them is a **phrasebook**: one entry for each sentence shape it has
 already been taught. When a user says a sentence in the phrasebook, it answers.
 When they say one it has never seen — even though every word in it is in the
-dictionary — it refuses. On 72 unseen prompts it answered **40** and refused
-**31**, and **not one of the refusals was "this column does not exist"**. They
+dictionary — it refuses. On 72 user prompts it **answers 40 and only 22 are
+right (31%)**; **31 are refused**, and **4 are wrong in a way that looks
+normal** (a condition silently dropped). 
+**Not one of the refusals was "this column does not exist"**. They
 were all of the form *"this operation / this crossing-between-tables is not
 declared"*. Because a question needs **verbs** (sum, average, group-by), not
 only **nouns** (columns), and spire's verbs are a short hand-written list.
@@ -202,10 +204,13 @@ a path.
 | schema: Payables objects / columns / FKs | 203 / 11,503 / 283 | `docs/.../payables_DOSSIER.md` |
 | schema: REST-queryable attributes | 9,012 of 11,547 | catalogue (new-spire) |
 | **invoice attributes reachable** | **23 of 100** | measured |
-| unseen prompts: answered / refused / error | **40 / 31 / 1 (56%)** | `evidence/w28_set{98,99,100}_verbose.log` |
+| unseen prompts: correct / answered / refused / error | **22 / 40 / 31 / 1** | `evidence/w28_set{98,99,100}_verbose.log` + `anthropic-report/03_SCORECARD_72.md` |
 | refusals: family A / B / D / C / E | **14 / 10 / 3 / 3 / 1** | `docs/design/FIX_PLAN_FRAMEWORK.md` §5.2 |
+| **wrong answers (silent drop)** | **4** — 99 #16, #21, #24, #32 | `anthropic-report/03_SCORECARD_72.md` |
 | prompts that flip between runs (temp 0) | 5 of 13 | `docs/.../gaps/G50`–`G54` |
-| tokens spent parsing one prompt | 85,849 | `evidence/w28_*_verbose.log` |
+| tokens spent parsing one prompt | 85,849 (prototype: **5,900**) | `evidence/w28_*_verbose.log` |
+
+**And the independent prototype built on this analysis** (`docs/design/anthropic-report/`) — **no prompt rule anywhere**, same five layers, 353-line engine: **22 correct → 43 correct** on the same 72, and **45 right of 58 prompts it had never seen**. That is the evidence that a *grammar* works where the phrasebook did not.
 
 ---
 
@@ -234,9 +239,17 @@ Two predicates on two existing columns. One rule replaces 10 refusals.
 
 **The probe tested exactly this** (`docs/design/PROBE_HOLISTIC_QUERIES.md`): of
 the 24 A/B refusals, **14 express directly**, 5 need a declared metric, 4 need a
-generated path, **1 is blocked** by a data path — **23 of 24 reachable**. The
-13 predicates that could be sent to the pod **all compiled (HTTP 200)** and
-returned between 6 and 42,693 rows.
+generated path — and the one that looked blocked (`LiabilityDistribution`) turned
+out to be **on the invoice row** (§4.5), so **24 of 24 are reachable**. The 13
+predicates that could be sent to the pod **all compiled (HTTP 200)** and returned
+between 6 and 42,693 rows.
+
+**And a prototype has already shown the grammar works.** An independent report
+(`docs/design/anthropic-report/`) built a **353-line engine with no rule for any
+prompt**, added a 22-line meaning list, and moved the same 72 prompts from
+**22 correct → 43 correct** (and **45 of 58 never-seen prompts** right). That is
+the proof of the claim above: the engine carries no prompt rule; capability grew
+only by declarations.
 
 **And a refusal becomes a named data gap:** not *"the system can't do this"* but
 *"no metric `outstanding` is declared on Invoice — add one row: `sum(InvoiceAmount −
@@ -248,12 +261,17 @@ AmountPaid) where PaidStatus in (Unpaid, Partially paid)`."*
 
 | Limit | Proof | What the system must do |
 |---|---|---|
-| No link exists: AP payments ↔ bank statement transactions | G24 | refuse, or a declared heuristic labelled as such |
-| Data path not exposed: liability balances need `invoiceDistributions` behind the line's opaque href | probe 100.9 = the one blocked case | disclose the limit; do not approximate |
+| **No join key**: AP payments ↔ bank statement transactions | measured twice (no FK, no shared key); *not* G24 — G24 is payment-invoice → invoice and is fixed | refuse, or a declared heuristic labelled as such |
+| **Returned but not filterable**: `receivablesInvoices.DueDate` → HTTP 400 "not queriable" (likewise `InvoiceCurrencyCode`, PO-schedule `ReceivedQuantity`) | probe §4.4 | fetch and filter client-side, disclose the scan |
 | Per-invoice GL journal detail is not in the REST API | G47 family | state the basis |
 | A total over a capped scan is a sample | G17/G28/G33/G49 | label it, or scan fully |
 | Business definitions cannot be inferred | — | declare and sign, or refuse |
-| A model-chosen decision cannot be promised stable | 5 of 13 flips at temp 0 | a table decides |
+| A model-chosen decision cannot be promised stable | 5 of 13 flips at temp 0 (spire); 9 of 72 varied across 3 runs (prototype) | a table decides |
+
+**Two things that looked impossible, and are not:** `LiabilityDistribution` is
+on the invoice row; `ReconciledFlag` filters at Oracle (1,849 = SQL truth). The
+boundary is smaller than this document first claimed — and every line left in it
+is measured.
 | Some columns cannot be filtered — `receivablesInvoices.DueDate` is *returned* but **HTTP 400 "not queriable"** | probe §4.4 | fetch and filter client-side, disclose the scan |
 
 **One sentence:** a schema can tell you what *is*; it can never tell you what *is

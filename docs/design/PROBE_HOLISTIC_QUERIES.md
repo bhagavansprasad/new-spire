@@ -1,6 +1,6 @@
 # PROBE — can the 24 family-A/B refusals be expressed over the generated schema?
 
-**Date:** 2026-12-31
+**Date:** 2026-12-31 · **Corrected 2026-12-31:** probe 100.9 was marked *blocked*; it is actually **expressible** — see §4.5.
 **Question:** the FIX_PLAN (§7, §8) claims spire refuses not because the schema is
 missing but because the query **vocabulary is a closed, hand-enumerated list of
 shapes**. Test it: take the 24 refusals of family A (operation not declared, 14)
@@ -20,8 +20,8 @@ evidence `evidence/w28_set{98,99,100}_verbose.log` (reads).
 over columns the schema already has — no new code, only an operator.** 5 need a
 **declared metric** (a bucketing / ratio / duration / period-over-period
 definition), 4 need a **generated join path** (FK or child collection), and
-**1 is blocked** by a data path the REST API does not expose
-(`invoiceDistributions` behind the line's opaque `links[0].href`).
+**1 — 100.9 — was marked blocked, but is expressible too** (see §4.5: the
+`LiabilityDistribution` column is on the invoice row).
 
 Every predicate that could be sent was also **run against the live dev37 pod**:
 **13 of 13 compiled (HTTP 200) and returned rows** — from 6 to 42,693.
@@ -104,7 +104,7 @@ operator the holistic layer would need.
 | 99.13 | What is the monthly trend in invoice processing volume? | `count(*)` group by `period(InvoiceDate, month)` | **expressible** |
 | 99.15 | What is the distribution of AP liabilities across different currencies? | `q=PaidStatus<>'Paid'` → `sum(InvoiceAmount − AmountPaid)` group by `InvoiceCurrency` | **expressible** — pod 10,339 |
 | 99.18 | Which suppliers have the highest number of invoices awaiting payment? | `q=PaidStatus<>'Paid'` → `count(*)` group by `Supplier` | **expressible** — pod 10,339 |
-| 100.9 | Summarize AP liability balances by General Ledger liability account. | `sum(DistributionAmount)` group by `DistributionCombination` (AccountType='L') | **blocked** — `invoiceDistributions` via opaque href |
+| 100.9 | Summarize AP liability balances by General Ledger liability account. | `sum(InvoiceAmount − AmountPaid)` group by **`LiabilityDistribution`** on `invoices` | **expressible** — the column is on the invoice row (see §4.5) |
 | 100.10 | Which accounting periods contain AP invoices that have not been fully accounted? | `q=AccountingStatus<>'Accounted'` → `count(*)` group by `period(AccountingDate)` | **expressible** — pod 1,029 |
 | 100.14 | Summarize outstanding AP payments by payment bank account and currency. | `q=PaymentStatus<>'Cleared'` → `sum(PaymentAmount)` group by `DisbursementBankAccountName, PaymentCurrency` | **expressible** — pod 1,849 |
 
@@ -197,6 +197,40 @@ So a probe that needs `DueDate` bucketing on AR invoices (98.11, 98.14) must
 not *filterable*. This is the `capped scan` caveat from §8.2 of the FIX_PLAN:
 the answer must state what it scanned.
 
+### 4.5 Correction — probe 100.9 is **expressible**, not blocked
+
+The probe marked 100.9 (*"Summarize AP liability balances by GL liability
+account"*) **blocked**, on the reasoning that the liability side lives on
+`invoiceDistributions` behind the line's opaque `links[0].href`.
+
+**That was wrong.** An independent report (`docs/design/anthropic-report/`)
+pointed out that **`LiabilityDistribution` is on the invoice row itself**. I
+verified it on dev37:
+
+```
+GET /invoices?limit=5&fields=InvoiceNumber,LiabilityDistribution  →  200
+  101.10.22100.000.000.000
+  101.10.22100.000.000.000   (every sampled invoice carries a value)
+```
+
+So 100.9 is **`sum(InvoiceAmount − AmountPaid)` group by `LiabilityDistribution`
+on `invoices`** — no child path, no href. **Verdict: expressible.**
+
+**And the reconciliation row is a correction too.** 100.12/100.13 are answered by
+**`ReconciledFlag`**, which filters at Oracle:
+
+```
+GET /payablesPayments?q=ReconciledFlag=false&totalResults=true  →  1,849   (= SQL truth)
+GET /payablesPayments?q=ReconciledFlag=true&totalResults=true   →  6,638
+```
+
+Spire already fetches that field (`fin_reference.py:464`) and never declared it.
+
+**Net after both corrections: 24 of 24 are reachable** — 11 expressible directly
++ 3 more after this correction, 5 metrics, 4 paths, 0 blocked. The only limit
+left in this set is **100.11 (payments ↔ bank statements)**: no join key was
+found on either side.
+
 ---
 
 ## 5. What the probe shows about the root cause
@@ -206,7 +240,7 @@ the answer must state what it scanned.
 | The schema is complete; the bottleneck is the query vocabulary | 14/24 express directly over existing columns; **0** needed a new column |
 | Family A (14) = a missing operator/metric layer | 9 of 14 express with `sum`/`count`/`group_by`/`rank` alone; 5 need a declared metric (bucket / ratio / duration / period-over-period) |
 | Family B (10) = a missing path + a name-resolution table | 6 of 10 express as two predicates on **existing** columns once composition (`;`) and the value vocabulary exist; 4 need a generated path |
-| Some things are not solvable | 1 of 24 blocked by `invoiceDistributions` (opaque href) — the §8.2 limit |
+| Some things are not solvable | 1 of 24 was marked blocked (`invoiceDistributions`, opaque href) — **corrected in §4.5**: `LiabilityDistribution` is on the invoice row, so **24 of 24 are reachable** |
 
 **Net:** **23 of 24** refused prompts are reachable with
 `L1 schema + L2 values/vocabulary + L3 paths + L4 operators + L5 metrics`.
