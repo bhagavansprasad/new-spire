@@ -16,9 +16,11 @@
 
 ## 0. One paragraph for the approver
 
-Spire has been given a **complete** schema: 3,204 tables, 909 views, 548 REST resources, 11,503 documented Payables columns, 283 foreign keys, and the pod's own column inventory (168,705 columns). It has 124,103 lines of code, 253 hand-written MCP tools, 277 test files, 68 registered gap files, and a 49-gap fix round that landed 361 guard tests. On 72 user prompts it **answers 40 (56%) and refuses 31 — but only 22 of the 72 answers are actually correct (31%)**: 11 are incomplete, 4 are wrong (a condition was silently dropped), 3 returned no data (see §5.1). **Not one of the 31 refusals is "the column is missing."** They are almost all *"this operation is not declared"* (14) or *"this filter belongs to another entity"* (10) — i.e. the schema is complete and the **language-to-query semantic layer is not**. We propose to build that layer as **two generated artefacts (schema, join paths) plus two small curated catalogues (operators, metrics)**, and to let the LLM resolve words into that vocabulary rather than plan freely. On the measured evidence this closes an estimated 26–30 of the 31 refusals. Some things are **not** solvable — a join the pod does not carry, an out-of-scope report layout, a total over a capped scan — and the plan names them instead of pretending. **The ask: approve Phase 0a (agree the 22 meanings) and 0b (repeatable scoring) now, and the definition of done — 60 correct of 72 as a target (arithmetic 52–56, measured so far 43), with wrong answers measured and falling.** An independent reviewer has agreed with the direction and with starting on 0a (§8.7).
+Spire has been given a **complete** schema: 3,204 tables, 909 views, 548 REST resources, 11,503 documented Payables columns, 283 foreign keys, and the pod's own column inventory (168,705 columns). It has 124,103 lines of code, 253 hand-written MCP tools, 277 test files, 68 registered gap files, and a 49-gap fix round that landed 361 guard tests. On 72 user prompts it **answers 40 (56%) and refuses 31 — but only 22 of the 72 answers are actually correct (31%)**: 11 are incomplete, 4 are wrong (a condition was silently dropped), 3 returned no data (see §5.1). **Not one of the 31 refusals is "the column is missing."** They are almost all *"this operation is not declared"* (14) or *"this filter belongs to another entity"* (10) — i.e. the schema is complete and the **language-to-query semantic layer is not**. We propose to build that layer as **two generated artefacts (schema, join paths) plus two small curated catalogues (operators, metrics)**, and to let the LLM resolve words into that vocabulary rather than plan freely. On the measured evidence this closes an estimated 26–30 of the 31 refusals. Some things are **not** solvable — a join the pod does not carry, an out-of-scope report layout, a total over a capped scan — and the plan names them instead of pretending. **The ask: approve Phase 0a (agree the 22 meanings) and 0b (repeatable scoring) now, and the definition of done — 60 correct of 72 as a target (arithmetic 52–56, measured so far 43), with wrong answers measured and falling.** An independent reviewer has agreed with the direction and with starting on 0a — and, after revision 4, **has no objection to step 1** once the four points in §8.8–§8.11 are settled (§8.7, §8.8–§8.11).
 
-> **Revision 4, 2026-12-31.** Built on revision 3 (§8.5, §17) and the reviewer's response to it (§8.7, `docs/design/anthropic-report/09_REVIEW_OF_REVISION_3.md`). Three things changed since revision 3: the **probe counted rows, not correct answers** (§8.4a: SQL differs on 10 of 13), the **value lists were incomplete** (§8.4 item 2: `ApprovalStatus` has at least 6 values, 9 counted; "approved" *does* exist), and the **60–66 estimate did not add up** (§8.1: 52–56; 60 is a target).**
+> **Revision 5, 2026-12-31.** Built on revision 4 and the reviewer's response to it (agree to start **0a and 0b**; four points before step 1; `09_REVIEW_OF_REVISION_3.md` and the reviewer's second letter). Added: **§8.8 the 0a meaning conflicts** (the meanings contradict each other — the sponsor decides), **§8.9 SQL for all 19 hand-checked prompts** (both baselines restated under the "matches SQL" rule), **§8.10 "today 4" is not comparable with the engine's 7–9** (recount spire by the unwarned rule; step 3 gains the unwarned gate), **§8.11 "no stored copy" defined** (a question may read what it needs without keeping it, time limit, partial answers disclose). Also fixed the six leftover lines the reviewer listed.
+>
+> **Revision 4** added: the probe counted rows not correct answers (§8.4a), the value lists were incomplete (§8.4 item 2 — all **9** `ApprovalStatus` values), and the 60–66 estimate did not add up (§8.1: 52–56; 60 is a target).
 
 ---
 
@@ -466,7 +468,7 @@ the conservative band **26–30**. §13 says what would falsify the plan.
 | Revision 2 said | What is actually true | Evidence |
 |---|---|---|
 | *"AP liability balances by GL account are behind an opaque href"* | **`LiabilityDistribution` is on the invoice row** (e.g. `101.10.22100.000.000.000` on every sampled invoice, 200 OK). Grouping outstanding by it answers 100 #9 without any child path | `GET /invoices?fields=InvoiceNumber,LiabilityDistribution` (my own measurement, correcting my own probe's `blocked` verdict) |
-| *"Bank reconciliation needs a bank link"* | **`ReconciledFlag` filters at Oracle**: `ReconciledFlag=false` → **1,849**, `true` → **6,638**. This answers 100 #12 and #13. **Corrected 2026-12-31:** 1,849 is *not* the SQL truth — it includes **70 voided** payments; `ReconciledFlag=false;PaymentStatus<>'Voided'` → **1,779** = the SQL figure. Spire already fetches the field (at `src/spire/mcp_server/tools/fin_reference.py:464` — **not** `nl_parser/`, correction F) but does not declare it | measured: `GET /payablesPayments?q=ReconciledFlag=false&totalResults=true` |
+| *"Bank reconciliation needs a bank link"* | **`ReconciledFlag` filters at Oracle**: `ReconciledFlag=false` → **1,849**, `true` → **6,638**. This answers 100 #12 and #13. **Corrected 2026-12-31:** 1,849 is *not* the SQL truth — it includes **70 voided** payments; `ReconciledFlag=false;PaymentStatus<>'Voided'` → **1,779** = the SQL figure. **And the two conditions are the same set on this pod** — `ReconciledFlag=false` and `PaymentStatus<>'Cleared'` select the same payments row-for-row (verified), so either alone gives 1,849. Spire already fetches the field (at `src/spire/mcp_server/tools/fin_reference.py:464` — **not** `nl_parser/`, correction F) but does not declare it | measured: `GET /payablesPayments?q=ReconciledFlag=false&totalResults=true` |
 
 **This is the answer to "why do you think some are not possible".** A schema describes *what is*; it can never describe *what is not there*. Genericity does not create a foreign key, does not publish an API, and cannot choose a business definition. What revision 2 got wrong is the *size* of that boundary: it named seven limits, **two of which were not limits at all**. The corrected boundary is narrower, and every row in it is now backed by a measurement.
 
@@ -520,16 +522,29 @@ right. The four findings that change the plan:
    rows it received**. This is a declared pod behaviour fact — it is why the
    engine's re-check is not optional.
 2. **The value vocabulary must be measured from the rows, not guessed.**
-   My first list was wrong. `ApprovalStatus` has at least these six measured
-   values (the reviewer counted **9** distinct values on the pod):
-   `Not required` 42,693 · `Required` 4,943 · **`Workflow approved` 1,356** ·
-   `Manually approved` 122 · **`Initiated` 40** · `Rejected` 6.
-   `ValidationStatus` ≥ 4 (the reviewer counted **8**), `AccountingStatus` ≥ 3
-   (reviewer **4**). **So "approved" does have a value on this pod** —
-   `Workflow approved` and `Manually approved`; the earlier claim that it did
-   not was an artifact of testing only the literal string `Approved` (0 rows).
-   Because the engine rejects a value that is not on its list, **a short list
-   blocks valid questions.** Read the value set from the rows.
+   My first list was wrong. **All 9 `ApprovalStatus` values, verified on
+   dev37 2026-12-31 (all invoices / non-cancelled):**
+
+   | Value | all | non-cancelled |
+   |---|---:|---:|
+   | `Not required` | 42,693 | **42,043** |
+   | `Required` | 4,943 | 4,943 |
+   | `Workflow approved` | 1,356 | 1,356 |
+   | `Manually approved` | 122 | 122 |
+   | `Initiated` | 40 | 40 |
+   | `Resubmit for approval` | 8 | 8 |
+   | `Rejected` | 6 | 6 |
+   | `Stopped` | 4 | 4 |
+   | `Held from approval` | 1 | 1 |
+
+   `ValidationStatus` ≥ 4 measured (the reviewer counted **8**),
+   `AccountingStatus` ≥ 3 (reviewer **4**). **So "approved" does have a value on
+   this pod** — `Workflow approved` and `Manually approved`; the earlier claim
+   that it did not was an artifact of testing only the literal string
+   `Approved` (0 rows). Because the engine rejects a value that is not on its
+   list, **a short list blocks valid questions.** Read the value set from the
+   rows — and note the same values then **conflict in the meaning list**
+   (§8.8): `Not required` is used for both *approved* and *not yet entered*.
 3. **The generated schema must come from the pod's row shape, not only the
    OpenAPI spec**: `invoices` is 100 attributes on the pod vs 93 in the
    catalogue — `DueDate`, `InvoiceStatus`, `InvoiceStatusCode`, `Exception`,
@@ -602,7 +617,7 @@ adding a record is 5–15 lines in `model.yaml`, no code.
 | 7 | "aging bucket operator does not exist" | **aging tools exist** (commit `626d1c9`, G55–G57); 98 #11 is refused because the AR trigger needs "receivable"/"AR" | `git show 626d1c9` — `aggregate_ap_invoice_aging.py`, `aggregate_ar_invoice_aging.py` | **§5.4 corrected** |
 | 8 | "generate an entity spec" as new work | **B1–B3 already exist** (49 entity specs generate the plumbing) — **none covers Payables/Payments/Procurement/Supplier** | `ls specs/entities/*.yaml` = 49, none for Invoice/Payment/PurchaseOrder/Supplier | **§10, §12** |
 | 9 | cited **G24** for payments ↔ bank | G24 is payment-invoice → invoice and is **fixed** | read `G24_no_paymentinvoice_to_invoice_link.md` | **citation fixed in §8.2** |
-| 10 | "estimated 66–70 of 72" | does not add up (assumed all 40 answers were right) | arithmetic re-done on the 22 baseline | **§8.1 re-based to 60–66 correct** |
+| 10 | "estimated 66–70 of 72" | does not add up (assumed all 40 answers were right) | arithmetic re-done on the 22 baseline | **§8.1: 52–56 arithmetic, 60 target** |
 
 #### Where the two documents already agreed
 
@@ -705,15 +720,90 @@ was re-verified on the pod, and two of them proved my own claims wrong.
 
 | Step | Work | Pass when |
 |---|---|---|
-| **0a** | Agree the 22 meanings, one owner, signed | each line signed |
-| **0b** | Repeatable scoring of the 72 and the 410 | someone else gets the same result |
-| **1** | Engine for **Payables behind a flag**, **filtering at Oracle**, applying **every condition again** to the rows returned | **≥ 43 of 72 with no full local copy**; reading time measured |
+| **0a** | Agree the 22 meanings, one owner, signed | each line signed — and the **three contradictions in §8.8 settled by the sponsor** |
+| **0b** | Repeatable scoring of the 72 and the 410 **(SQL for all 19 hand-checked prompts first — §8.9)** | **someone else gets the same result**; both baselines restated under the "matches SQL" tightening |
+| **1** | Engine for **Payables behind a flag**, **filtering at Oracle**, applying **every condition again** to the rows returned | **≥ 43 of 72**; **no stored copy**; rows may be read but **not kept** (§8.11); reading time measured |
 | **2** | **Shadow mode, log only** | every disagreement settled by SQL or a person |
-| **3** | **Turn on per record; retire that record's old rules** | no correct answer lost on that record |
+| **3** | **Turn on per record; retire that record's old rules** | no correct answer lost **and no more unwarned wrong answers than spire gives on that record** (§8.10) |
 | **4** | Next record; **access rights settled before real users** | same tests |
 
 **Step 1 is the real test** — the 43 was measured on a full local copy, and
 nobody has yet shown it with filtering at Oracle. That is the gate to aim at.
+
+### 8.8 The 0a meaning conflicts — the sponsor decides, not the engine
+
+**The reviewer found that the 22 meanings contradict each other**, because they
+were derived from the supplied SQL. Verified on dev37, 2026-12-31:
+
+| Conflict | What is true on the pod | What the meaning list says |
+|---|---|---|
+| **"Not required" is both "approved" and "not yet entered approval"** | `ApprovalStatus='Not required'` — 42,693 all, **42,043 non-cancelled** | the meaning list uses it for **both** `approved` AND `not yet entered the approval process` — the same invoices, two different answers |
+| **"Required" means approval has not started, but "not yet entered" leaves it out** | `ApprovalStatus='Required'` — **4,943** | `awaiting approval` = `Initiated` only; `not yet entered` lists `Not required` and `Resubmit for approval` but **not** `Required` |
+| **"Outstanding" ignores supplier credits** | unpaid invoices 9,689 = **9,618 with money owed + 28 credits + 27 zero remaining + 16 with no installment** | `outstanding` = unpaid. A credit and a zero-remaining invoice are not money owed |
+
+**All 9 `ApprovalStatus` values on the pod (all invoices):** `Not required`
+42,693 · `Required` 4,943 · `Workflow approved` 1,356 · `Manually approved` 122
+· `Initiated` 40 · `Resubmit for approval` 8 · `Rejected` 6 · `Stopped` 4 ·
+`Held from approval` 1. Non-cancelled: `Not required` **42,043**, the rest
+unchanged. **This is the list the meaning table must be written against.**
+
+**Who decides.** These are business definitions, not schema facts — **the
+sponsor settles them and signs**. And the rule if the sponsor's decision
+differs from the SQL: **change the SQL and rescore those prompts** — the SQL is a
+reference, not the definition of the business. The engine must not pick.
+
+### 8.9 The pass mark needs SQL for more prompts (0b) — both baselines restated
+
+Section 12 says a prompt counts as correct only if it matches SQL. Measured
+against that tightening (reviewer, 2026-12-31):
+
+| Baseline | Total | Checked against SQL or a recorded count | Checked **by hand** | Passes the "matches SQL" rule? |
+|---|---:|---:|---:|---|
+| The prototype's 43 | 43 | **32** | **11** | **not yet** |
+| spire's 22 | 22 | **19** | **3** | **not yet** |
+
+Two of the prototype's hand-checked set have since matched a SQL count —
+**99 #20 → 747**, **100 #8 → 294**. **SQL still needed for 9 prompts:**
+**99 #19, #24, #25, #26, #27, #30, #33** and **100 #12, #15**. spire's 22 needs
+the same treatment for its **3** hand-checked answers. So **0b includes writing
+those SQL checks first**, and only then are the baselines restated under the
+rule. Until then: **43 and 22 are the measured baselines, not the compliant
+ones**.
+
+### 8.10 "Today 4 wrong" is not comparable with the engine's 7–9
+
+The "4" counts only answers the scorecard marked **wrong**. The engine's **7 to
+9 per run** counts **every** not-right answer given **without a warning** —
+including the *incomplete* ones. Different denominators, so the two cannot be
+compared until spire is recounted by the same rule:
+
+> **0b recounts spire with the same rule**: *wrong answers given without a
+> warning* = every answer that is not-right and carries no note saying so
+> (wrong + incomplete + no-data, as far as it is unwarned).
+
+And the gate that follows for **step 3**:
+
+> **A record is turned on only if it gives no more unwarned wrong answers than
+> spire gives on that record.** If the engine is worse on that measure, turning
+> it on would make things worse, and the record stays on spire's path.
+
+### 8.11 "No full local copy" — defined (step 1)
+
+The reviewer's objection is right: some questions must read most of a record.
+99 #17 needs **42,051 of 49,173 invoices — about 85 pages — and Oracle filtering
+cannot reduce it** (the criterion is a business definition, not a column). So:
+
+| Rule | What it means |
+|---|---|
+| **No stored copy** | no full copy of any entity is kept between questions; no local snapshot as a system of record |
+| **Reading is allowed** | a question may stream **all the rows it needs**, one question at a time, **without keeping them** |
+| **A bounded slice is allowed — declared** | the invoice-lines ↔ schedules join reads a bounded slice; it must be declared and disclosed in the answer |
+| **Time limit** | a read stops at a declared limit; **an answer that hits it says it is partial and gives NO total** — the capped-scan rule, now enforced by the limit rather than by asking |
+| **Measure** | every step-1 prompt records its reading time; a prompt that hits the limit is not counted as correct |
+
+**This is what "with no full local copy" means at step 1.** The tightening
+agreed with the reviewer is kept, and the escape hatch for big single reads is
+named — with a limit and an honest partial answer, never a total over a scan.
 
 ---
 
@@ -723,7 +813,7 @@ nobody has yet shown it with filtering at Oracle. That is the gate to aim at.
 
 | Layer | Contents | Size | Source | Maintenance |
 |---|---|---:|---|---|
-| **L1 Schema** | resources, attributes, types, child paths, FKs, filterable / sortable, page cap, **pod quirks** (single `q=` clause; client-side date bound; `ReceivedAmount` always 0; data-security zeros) | 519 resources, 11,547 attributes (Financials+Procurement OpenAPI); 203 Payables objects, 11,503 columns | **generated** from corpus + one probe per resource | script |
+| **L1 Schema** | resources, attributes, types, child paths, FKs, filterable / sortable, page cap, **pod quirks** (**one condition per field** — a same-field `;` pair silently returns the second only, breaking every two-sided date range; `IN (...)` returns 0 and `BETWEEN` gives HTTP 400; client-side date bound; `ReceivedAmount` always 0; data-security zeros) | 519 resources, 11,547 attributes (Financials+Procurement OpenAPI); 203 Payables objects, 11,503 columns | **generated** from corpus + one probe per resource | script |
 | **L2 Vocabulary** | per-resource **field synonyms** (`vendor` → `Supplier`), value vocabularies (`closed` → the inactive set), record-type resolution | a few hundred rows | generated (LOVs) + curated aliases | small |
 | **L3 Path graph** | which entity reaches which, via which key; cross-entity filter traversal; declared join keys across module/application boundaries | from 283 Payables FKs + child paths + `pod_probe_constraints` | **generated** | script |
 | **L4 Operators** | `filter`, `list`, `count`, `sum`, `avg`, `min/max`, `group_by`, `rank(top n)`, `ratio`, `period_over_period`, `derived_duration`, `bucket`, `compare(a,b,key)`, `having` | **~15 operators for all modules** | **curated once** | human, rarely |
@@ -936,27 +1026,29 @@ corrected baseline (§5.1a).
 
 | Phase | Work | Deliverable | Effort | Gate to next |
 |---|---|---|---|---|
-| **0a** | **Agree the 22 business meanings** (`definitions.yaml`), one owner, **signed** | one signed page; exact match on the 18 SQL prompts goes **4 → 10** | ~1 day | **each line signed** — this is the first thing to do |
-| **0b** | **Repeatable scoring** of the 72 (verdict taxonomy: correct / close / right refusal / incomplete / wrong / no data / refused) and the 410-prompt set | a reproducible baseline of **22 correct / 72**, and a gate that fails on any regression | 2–3 days | **someone else gets the same result** |
-| **1** | **Engine for Payables behind a flag**, **filtering at Oracle** (at most one condition per field ✓ §8.4), **applying every condition again to the rows returned** | the engine running against Oracle, no full local copy | ~1–2 windows | **≥ 43 of 72 with no full local copy; reading time measured** |
+| **0a** | **Agree the 22 business meanings** (`definitions.yaml`), one owner, **signed** — and **settle the three contradictions** (§8.8: `Not required` as both *approved* and *not yet entered*; `Required` vs *not yet entered*; *outstanding* ignoring supplier credits) | one signed page; exact match on the 18 SQL prompts goes **4 → 10**; **all 9 `ApprovalStatus` values** written against (42,043 non-cancelled for `Not required`) | ~1 day | **each line signed by the sponsor**; where a decision differs from the SQL, **change the SQL and rescore** |
+| **0b** | **Repeatable scoring** of the 72 (verdict taxonomy) and the 410-prompt set; **write the 9 missing SQL checks** (§8.9: 99 #19, #24, #25, #26, #27, #30, #33; 100 #12, #15) and the 3 for spire's hand-checked answers; **recount spire's "wrong" by the unwarned rule** (§8.10) | a reproducible baseline, **both baselines restated under "matches SQL"** | 2–3 days | **someone else gets the same result**; the 19 hand-checked prompts now have SQL |
+| **1** | **Engine for Payables behind a flag**, **filtering at Oracle** (at most one condition per field ✓ §8.4), **applying every condition again to the rows returned**; **no stored copy**, a single question may read what it needs **without keeping it**, with a time limit (§8.11) | the engine running against Oracle, no stored copy | ~1–2 windows | **≥ 43 of 72**; **reading time measured**; a prompt hitting the time limit says it is partial and gives no total |
 | **2** | **Shadow mode, log only** — both paths answer, disagreements logged, **nothing shown from the engine** | a disagreement log where **every entry is settled by SQL or a person** | 1 window | every disagreement settled; the settled set becomes the per-record test list |
-| **3** | **Turn on per record; retire that record's old rules** (the 1.1 MB rule book goes per record, not in one step) | one record moved, its old rules removed | per record | **no correct answer lost on that record** |
+| **3** | **Turn on per record; retire that record's old rules** (the 1.1 MB rule book goes per record, not in one step) | one record moved, its old rules removed | per record | **no correct answer lost on that record** **and no more unwarned wrong answers than spire gives on it** (§8.10) |
 | **4** | **Next record**; **access rights settled before real users** | per-record adoption, the 410-set as gate | per record | same tests for every record |
 
 **Definition of done, in numbers**
 
 | Criterion | Target |
 |---|---|
-| The 72 prompts, **correct** (not merely answered) | **≥ 60 correct** — a **target**; arithmetic 52–56; measured so far **43** (today 22) |
-| **Wrong answers *given without a warning*** | **measured, reported, falling** — today 4 of 72. **Corrected 2026-12-31:** "0 wrong / 0 silent drops" is **not** reachable with the six checks; they catch a condition *stated and not applied*, not one the model *never states* |
+| The 72 prompts, **correct** (not merely answered) | **≥ 60 correct** — a **target**; arithmetic 52–56; measured so far **43** (today 22) — and only counts once the 19 hand-checked prompts have SQL (§8.9) |
+| **Wrong answers *given without a warning*** | **measured, reported, falling** — spire **recounted by the same rule in 0b** (§8.10); the "4" was wrong-scored only and is **not comparable** with the engine's 7–9 |
 | The 58-prompt unseen draws (all fail in spire today) | ≥ 45 right, as the prototype measured |
 | Remaining refusals | each named: an out-of-scope layout, a missing join key, or a specific declaration to add |
+| **Meanings settled by the sponsor** | the **three contradictions in §8.8** decided and signed; if the decision differs from the SQL, **change the SQL and rescore** |
 | The 410-prompt regression set | no answer that was correct becomes wrong |
 | Stability contract (13 BIP × 3 cold parses; 9 of 72 prompts varied in the prototype) | **13/13 stable**; cached decisions counted **outside** correctness (§8.7) |
 | Adding a capability | **one declaration**, not seven edits |
 | Answer length error | **0** (local synthesis) |
-| Run against the pod | **no full local copy** — Oracle filtering with one condition per field |
+| Run against the pod | **no stored copy** — Oracle filtering with one condition per field; a single question may read all the rows it needs **without keeping them**, with a time limit; **a partial answer says so and gives no total** (§8.11) |
 | A prompt is marked correct only if | it matches **SQL truth** (the probe's row counts differed from SQL on 10 of 13 — §8.4a) |
+| A record is turned on only if | no correct answer lost **and no more unwarned wrong answers than spire gives on that record** (§8.10) |
 
 **How success is measured and who signs.** The 72-prompt scoreboard is the
 headline; every refusal is classified with a named closer; every metric in L5
@@ -970,16 +1062,16 @@ SME). **Cached prompts never count towards correctness.**
 | Risk | Likelihood | Mitigation / falsifier |
 |---|---|---|
 | **Metrics get the business definition wrong** — "aging", "overdue", "early" | **high** | every metric is a declared row with a definition and a date field; SME sign-off; the answer cites the definition it used |
-| **The taxonomy is incomplete** — new families appear | high | Phase 5 re-runs the 410-set; the family register is part of the deliverable; a prompt that fits no family becomes a new family, not a code patch |
+| **The taxonomy is incomplete** — new families appear | high | step 3 re-runs the 410-set; the family register is part of the deliverable; a prompt that fits no family becomes a new family, not a code patch |
 | **Non-determinism returns** | medium | decisions come from tables; ambiguous words state the chosen column; first free-form decision cached as a row |
 | **Wrong schema joins** — a path that looks plausible but is not | medium | paths generated from FKs + verified against the pod (`pod_probe_constraints.sql`); unknown paths refused, not guessed |
-| **Effort underestimated** (pack + catalogues bigger than expected) | medium | Phase 1's gate is measurable (0 hand-typed rows); if the generator needs >2 windows, stop and re-plan |
+| **Effort underestimated** (pack + catalogues bigger than expected) | medium | step 1's gate is measurable (≥ 43 of 72, no stored copy, reading time); if the generator needs >2 windows, stop and re-plan |
 | **Regression in the existing 410 prompts** | medium | do not change the answer path without the flag; the 410-set is the gate |
 | **A query runs but returns the wrong rows** — the probe's 10-of-13 lesson (§8.4a) | **high** | the scoreboard is **SQL-checked**, not row-counted; the meaning list is the only defence; a prompt correct only by row count is not counted |
 | **Over-claiming "0 wrong answers"** | — | **withdrawn** — the six checks catch a condition *stated and not applied*, not one *never stated*. Measure **wrong answers given without a warning** (today 4) and report it at every step |
 | **Over-claiming** ("any prompt works") | — | the honest claim: **any prompt whose words resolve into the declared vocabulary, and whose operator/metric is declared** |
 
-**What would falsify this plan.** If Phase 1+2 show that the generated pack cannot express a family-B prompt without hand-work, or Phase 3 shows that the family-A prompts need a code path rather than a catalogue row, the premise ("generated + curated layers are sufficient") is wrong and we stop before touching spire.
+**What would falsify this plan.** If step 1+2 show that the generated pack cannot express a family-B prompt without hand-work, or step 3 shows that the family-A prompts need a code path rather than a catalogue row, the premise ("generated + curated layers are sufficient") is wrong and we stop before touching spire.
 
 ---
 
@@ -1127,12 +1219,12 @@ grep "stage=parse in=" evidence/w28_set*_verbose.log | awk '…'  # avg 85,849 i
 | "refusals are the failure" | the **4 wrong answers** (silent drops) are worse — §5.1b, family F |
 | "liability by GL account is behind an opaque href" | **`LiabilityDistribution` is on the invoice row** (measured) — §8.2 |
 | "reconciliation needs a bank link" | **`ReconciledFlag` filters at Oracle** (1,849, or **1,779** excluding voided = SQL) — §8.2 |
-| "`approval_status` is mis-owned (AbsenceEntry)" | Invoice declares **no** approval filter; `ApprovalStatus` is a field with 4 values — §5.4 |
+| "`approval_status` is mis-owned (AbsenceEntry)" | Invoice declares **no** approval filter; `ApprovalStatus` is a field with **9 values** — §5.4 |
 | "aging bucket operator does not exist" | **aging tools exist** (`626d1c9`, G55–G57); 98 #11 is a trigger-word defect — §5.4 |
 | G24 cited for payments ↔ bank | G24 is payment-invoice → invoice (fixed); payments ↔ bank is still **no join key** — §8.2 |
-| estimated "66–70 of 72" | re-based on the 22-correct baseline: **60–66 correct** — §8.1 |
+| estimated "66–70 of 72" | re-based on the 22-correct baseline: **52–56 arithmetic; 60 is a target** — §8.1 |
 | "generate an entity spec" as new work | **49 entity specs already exist** (`specs/entities/*.yaml`), none for Payables — §10, §12 |
-| "reconciliation: 1,849 = SQL truth" | **1,849 includes 70 voided**; `ReconciledFlag=false;PaymentStatus<>'Voided'` = **1,779** = SQL — §8.2 |
+| "reconciliation: 1,849 = SQL truth" | **1,849 includes 70 voided**; `ReconciledFlag=false;PaymentStatus<>'Voided'` = **1,779** = SQL (**and `ReconciledFlag=false` and `PaymentStatus<>'Cleared'` select the same payments on this pod — either condition alone gives 1,849**; verified row-for-row) — §8.2 |
 | "estimated 60–66 correct" | **withdrawn**: the arithmetic is **52–56**; **60 is a target**; measured so far **43** — §8.1 |
 | "ApprovalStatus has 4 values" | **at least 6 measured, 9 counted by the reviewer** (`Workflow approved` 1,356 · `Initiated` 40 added); `ValidationStatus` ≥ 4 (8), `AccountingStatus` ≥ 3 (4) — §8.4 |
 | "Approved is not a value on this pod" | **wrong** — `Workflow approved` **1,356** and `Manually approved` **122** exist; the earlier claim tested only the literal string `Approved` (0) — §8.4 |
@@ -1180,7 +1272,7 @@ this structure; the table is completed here with the settled decisions.
 | Links | generated from FKs | declared and **verified on the pod** | **generate, then verify** (payment→invoice 40,097/40,097 …) |
 | Model's role | chooses from declared options; first choice saved | chooses from declared options; lists every condition | **both**: declared options **+** the six checks **+** a tabled/resolved decision for repeatability |
 | Offline testing | not covered (rev 2) | existing logs + replay (B3) | **adopt**: replay + the 410 set + new unseen draws |
-| Main target | ≥ 66 of 72 also 0 wrong | 0 silent wrong answers; set the number after Phase 0 | **≥ 60 correct, 0 wrong** (today 22 / 4) |
+| Main target | ≥ 66 of 72 also 0 wrong | 0 silent wrong answers; set the number after Phase 0 | **60 correct as a target; unwarned wrong answers measured, not promised zero** (today 22 correct / 4 wrong-scored) |
 | Guard against over-fitting | re-run the 410 set | 410 set **plus** new unseen prompts | **both** |
 | Data source | not stated (rev 2) | local snapshot (6.4 min for invoices) | **Oracle filter first**; snapshot only as a governed cache — and settle access rights + freshness before any replacement |
 
@@ -1240,7 +1332,8 @@ Copies of this document's family also sit in
 
 ---
 
-*End of proposal (revision 3, 2026-12-31 — merged with the independent
-report). No code has been written for this plan. Approval sought for Phase 0a
-(agree the 22 meanings), 0b (re-score the 72), and the definition of done in
-§12.*
+*End of proposal (revision 5, 2026-12-31 — merged with the independent report,
+the reviewer's six corrections to revision 3 (§8.7) and its four points before
+step 1 (§8.8–§8.11)). No code has been written for this plan. **The reviewer has
+approved starting 0a and 0b and has no objection to step 1** once the four
+points in §8.8–§8.11 are settled.*

@@ -1,13 +1,13 @@
 # Cross-review and adoption — two independent solutions, one design
 
-**Date:** 2026-12-31 · **Status:** adopted, **revision 4** (includes the reviewer's
-response to revision 3, §2a) · **Scope:** the spire fix plan
+**Date:** 2026-12-31 · **Status:** adopted, **revision 5** — 0a and 0b approved by the reviewer; four points before step 1 accepted (§2a, §2b) · **Scope:** the spire fix plan
 
 **Read this first.** It is the one-page record of: what the independent report
 found, where my plan was wrong and how it is corrected, what the reviewer corrected
-in revision 3, what I push back on, the holistic invariant, the approved sequence,
-and the file list. The full argument is in `FIX_PLAN_FRAMEWORK.md` (§8.5, §8.7,
-§17); the plain-language version is in `ANALOGY_AND_ROOT_CAUSE.md`.
+in revisions 3 and 4, what I push back on, the holistic invariant, the approved
+sequence, and the file list. The full argument is in `FIX_PLAN_FRAMEWORK.md` (§8.5,
+§8.7, §8.8–§8.11, §17); the plain-language version is in
+`ANALOGY_AND_ROOT_CAUSE.md`.
 
 ---
 
@@ -81,6 +81,35 @@ accepted, each re-verified on dev37**:
 
 ---
 
+## 2b. After revision 4 — approved for 0a/0b, four points before step 1 (revision 5)
+
+The reviewer's reply to revision 4: **"Revision 4 addresses all six corrections,
+and I agree with the sequence. Please go ahead with 0a and 0b."** Four points to
+settle before step 1 — all accepted:
+
+| # | Point | What I verified on dev37 | Where fixed |
+|---:|---|---|---|
+| **1** | **the meanings contradict each other** — `Not required` (42,043 non-cancelled) counts as *approved* **and** as *not yet entered*; `Required` (4,943) means approval not started but *not yet entered* leaves it out; *outstanding* ignores supplier credits (9,689 = 9,618 + 28 credits + 27 zero + 16 no installment) | `ApprovalStatus='Not required';CanceledFlag=false` = **42,043** ✓; all **9** values confirmed | **§8.8** — the sponsor decides; if a decision differs from the SQL, **change the SQL and rescore** |
+| **2** | **the pass mark needs SQL for more prompts** — 43 has 32 SQL-checked + 11 by hand; 22 has 3 by hand; 2 since matched (99 #20: 747, 100 #8: 294); SQL still needed for **99 #19, #24, #25, #26, #27, #30, #33** and **100 #12, #15** | counts agree with the report's Appendix | **§8.9** — 0b writes those 9 SQL checks first; **both baselines restated** under "matches SQL" |
+| **3** | **"today 4" is not comparable with the engine's 7–9** — the 4 is wrong-scored only; 7–9 is every not-right answer **without a warning**, incomplete included | the two denominators differ | **§8.10** — 0b recounts spire by the unwarned rule; **step 3 gains the unwarned gate** |
+| **4** | **define "no full local copy"** — 99 #17 needs 42,051 of 49,173 invoices (~85 pages) and Oracle filtering cannot reduce it | accept: the criterion is a definition, not a column | **§8.11** — **no stored copy**; a question **may read all the rows it needs without keeping them**; a bounded slice is declared; a **time limit**, and **a partial answer says so and gives NO total** |
+
+**Small note accepted:** on 1,849 — `ReconciledFlag=false` and
+`PaymentStatus<>'Cleared'` **select the same payments** on this pod (verified
+row-for-row), so either condition alone gives 1,849.
+
+**All 9 `ApprovalStatus` values, for the list:** `Not required` 42,693 · `Required`
+4,943 · `Workflow approved` 1,356 · `Manually approved` 122 · `Initiated` 40 ·
+`Resubmit for approval` 8 · `Rejected` 6 · `Stopped` 4 · `Held from approval` 1.
+
+**Leftovers fixed in `FIX_PLAN_FRAMEWORK.md`:** the "60–66" at the merge-table
+row; "single `q=` clause" → the **one-condition-per-field** rule (+ `IN (...)`
+0 rows, `BETWEEN` HTTP 400); "Phase 5" → step 3; `ApprovalStatus` "4 values" →
+**9**; the corrections-log "60–66" and "0 wrong" entries;
+`CROSS_REVIEW_AND_ADOPTION.md` "revision 3" → **revision 5**.
+
+---
+
 ## 3. What I adopted from the report — as-is
 
 | Adopted | Why |
@@ -137,17 +166,21 @@ answers went **22 → 43** on the same 72 prompts.
 | **0b** | Repeatable scoring of the 72 and the 410 | someone else gets the same result |
 | **1** | Engine for Payables **behind a flag**, **filtering at Oracle**, **applying every condition again** | **≥ 43 of 72 with no full local copy**; reading time measured |
 | **2** | **Shadow mode, log only** | every disagreement settled by SQL or a person |
-| **3** | Turn on per record; **retire that record's old rules** | no correct answer lost on that record |
+| **3** | Turn on per record; **retire that record's old rules** | no correct answer lost **and no more unwarned wrong answers than spire gives on that record** |
 | **4** | Next record; **access rights settled before real users** | same tests |
 
 **Step 1 is the real test** — the 43 was measured on a full local copy, and
 nobody has yet shown it with filtering at Oracle.
 
 **Definition of done:** **60 correct of 72 as a target** (arithmetic 52–56,
-today 22, measured 43); **wrong answers *given without a warning* measured and
-falling** (today 4 — not "0", which the six checks cannot promise); the 410-set
-unchanged; stability 13/13; adding a capability = **one declaration**; no full
-local copy; a prompt counts as correct only if it matches **SQL truth**.
+today 22, measured 43) — and only counts once the **19 hand-checked prompts have
+SQL** (§8.9); **wrong answers *given without a warning* measured and falling** —
+spire to be **recounted by the same rule in 0b** (§8.10; the "4" was
+wrong-scored only); the **three meaning contradictions settled by the sponsor**
+(§8.8); the 410-set unchanged; stability 13/13; adding a capability = **one
+declaration**; **no stored copy**, a question may read all it needs without
+keeping it, with a time limit and **partial answers giving no total** (§8.11); a
+prompt counts as correct only if it matches **SQL truth**.
 
 **A cached decision never counts towards correctness.**
 
@@ -159,7 +192,7 @@ local copy; a prompt counts as correct only if it matches **SQL truth**.
 
 | File | What it is |
 |---|---|
-| `/home/bhagavan/aura/new-spire/docs/design/FIX_PLAN_FRAMEWORK.md` | the plan (revision 3, merged) — §8.5 cross-review, §17 merge sheet, §5.1a/5.1b the corrected baseline and silent drops, §9.7 the six checks, §18 sources |
+| `/home/bhagavan/aura/new-spire/docs/design/FIX_PLAN_FRAMEWORK.md` | the plan (**revision 5**, merged) — §8.5/§8.7 cross-reviews, **§8.8–§8.11 the four points before step 1**, §17 merge sheet, §5.1a/5.1b the corrected baseline and silent drops, §9.7 the six checks, §18 sources |
 | `/home/bhagavan/aura/new-spire/docs/design/CROSS_REVIEW_AND_ADOPTION.md` | **this document** |
 | `/home/bhagavan/aura/new-spire/docs/design/ANALOGY_AND_ROOT_CAUSE.md` | the root cause in plain language |
 | `/home/bhagavan/aura/new-spire/docs/design/PROBE_HOLISTIC_QUERIES.md` | the probe of the 24 family-A/B refusals (+ §4.5 correction) |

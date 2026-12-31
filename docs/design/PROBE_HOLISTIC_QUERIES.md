@@ -171,7 +171,7 @@ candidate strings is not a value set; the value set must be read from the rows.
 
 | Field | Values measured on the pod |
 |---|---|
-| `ApprovalStatus` | Not required 42,693 · Required 4,943 · **Workflow approved 1,356** · Manually approved 122 · **Initiated 40** · Rejected 6 — the reviewer counted **9** distinct values |
+| `ApprovalStatus` | **all 9 values, verified:** Not required 42,693 (non-cancelled 42,043) · Required 4,943 · Workflow approved 1,356 · Manually approved 122 · Initiated 40 · Resubmit for approval 8 · Rejected 6 · Stopped 4 · Held from approval 1 |
 | `PaidStatus` | Paid 38,834 · Unpaid 10,329 · Partially paid 10 |
 | `ValidationStatus` | Validated 47,927 · Canceled 650 · **Not validated 357** · Needs revalidation 152 — reviewer counted **8** |
 | `AccountingStatus` | Accounted 48,144 · Unaccounted 992 · **Partially accounted 9** — reviewer counted **4** |
