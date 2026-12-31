@@ -217,7 +217,7 @@ rules separately, each with its own signature and regression test.
 | `/home/bhagavan/aura/new-spire/docs/design/probe_holistic_results.json` | probe result, 24 rows |
 | `/home/bhagavan/aura/new-spire/scripts/probe_holistic_queries.py` | the probe (re-runnable) |
 | `/home/bhagavan/aura/new-spire/docs/design/DELIVERY_PLAN.md` | **how the plan is delivered** — the seven checkpoints, per-step entry/exit criteria, the frozen baseline, the impact ledger, expected vs actual |
-| `/home/bhagavan/aura/new-spire/docs/design/HANDOFF_2026-12-31.md` | handoff to the next window |
+| `/home/bhagavan/aura/new-spire/docs/design/HANDOFF_2026-12-31_window29.md` | handoff to **Window `29_Meanings-BaselineAndDecisions`** — Scope block, the window/branch/PR plan, the paste text |
 | `/home/bhagavan/aura/new-spire/docs/design/REST_AI_APP_DESIGN.md` | the earlier REST-only design (background) |
 
 **The independent report (spire, read-only; all relative to
