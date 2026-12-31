@@ -75,7 +75,7 @@ The clearest single example, measured on the pod:
 
 | | the column | the only thing the vocabulary can say about it |
 |---|---|---|
-| `ApprovalStatus` | a column with **4 values on this pod** — `Not required` 42,693 · `Required` 4,943 · `Manually approved` 122 · `Rejected` 6 | **`pending`** — one named filter, defined as `ApprovalStatus='Required'` |
+| `ApprovalStatus` | a column with **9 values on this pod** — `Not required` 42,693 · `Required` 4,943 · **`Workflow approved` 1,356** · `Manually approved` 122 · **`Initiated` 40** · `Rejected` 6 (six measured; the reviewer counted nine) | **`pending`** — one named filter, defined as `ApprovalStatus='Required'` |
 
 So a question about any of the **other three values** is unexpressible. The
 vocabulary holds a *decision* (`pending`), not a *column* (`ApprovalStatus`).
@@ -151,7 +151,7 @@ Because that is a description of **what exists**, not of **what can be asked**:
 
 | The schema has | The query language accepts |
 |---|---|
-| `ApprovalStatus` (a column, 4 values) | `pending` (one decision) |
+| `ApprovalStatus` (a column, 9 values) | `pending` (one decision) |
 | `InvoiceAmount`, `AmountPaid` (columns) | `unpaid` (a decision), and 19 named aggregations |
 | `PaidStatus` (a column, 3 values) | `unpaid`, `paid_only`, `overdue` — three decisions |
 | `283` foreign keys (Payables) | `40` edges |
@@ -224,7 +224,7 @@ a path.
 | **Verbs** (operators) | 19 named aggregations | **~15 fixed operators** — `filter`, `list`, `count`, `sum`, `avg`, `group_by`, `rank`, `bucket`, `ratio`, `period_over_period`, `derived_duration`, `compare`, `having` — over *any* column |
 | **Relations** (paths) | 40 hand-declared edges | **generated** from 283 FKs + child collections (invoices 10, POs 16, suppliers 21) |
 | **Definitions** (metrics) | none | **a small signed catalogue** — `outstanding`, `overdue`, `aging_bucket` — each with a date field and boundaries |
-| **Values** (vocabulary) | 1,020 curated terms | the pod's real values, measured: `ApprovalStatus` 4 values, `PaidStatus` 3, `ValidationStatus` 3, `AccountingStatus` 2 |
+| **Values** (vocabulary) | 1,020 curated terms | the pod's real values, **read from the rows**: `ApprovalStatus` 9 · `PaidStatus` 3 · `ValidationStatus` 8 · `AccountingStatus` 4 |
 | **Who decides** | the model reads 1.1 MB of prose and *chooses* | the **table** decides; the model may only pick from what the table declares |
 
 Then *"Which invoices have been approved but are not yet paid?"* is not a new
@@ -240,9 +240,12 @@ Two predicates on two existing columns. One rule replaces 10 refusals.
 **The probe tested exactly this** (`docs/design/PROBE_HOLISTIC_QUERIES.md`): of
 the 24 A/B refusals, **14 express directly**, 5 need a declared metric, 4 need a
 generated path — and the one that looked blocked (`LiabilityDistribution`) turned
-out to be **on the invoice row** (§4.5), so **24 of 24 are reachable**. The 13
+out to be **on the invoice row** (§4.5), so **24 of 24 are expressible**. The 13
 predicates that could be sent to the pod **all compiled (HTTP 200)** and returned
-between 6 and 42,693 rows.
+between 6 and 42,693 rows — **but running is not answering**: against SQL, 10 of
+those 13 returned *different rows* (cancelled invoices, voided payments,
+`Required` vs `Initiated`). The missing piece there is the **definition**, not the
+grammar — which is why agreeing the meanings is the first step.
 
 **And a prototype has already shown the grammar works.** An independent report
 (`docs/design/anthropic-report/`) built a **353-line engine with no rule for any
@@ -269,7 +272,8 @@ AmountPaid) where PaidStatus in (Unpaid, Partially paid)`."*
 | A model-chosen decision cannot be promised stable | 5 of 13 flips at temp 0 (spire); 9 of 72 varied across 3 runs (prototype) | a table decides |
 
 **Two things that looked impossible, and are not:** `LiabilityDistribution` is
-on the invoice row; `ReconciledFlag` filters at Oracle (1,849 = SQL truth). The
+on the invoice row; `ReconciledFlag` filters at Oracle (1,849 including 70 voided;
+**1,779 excluding voided = SQL truth**). The
 boundary is smaller than this document first claimed — and every line left in it
 is measured.
 | Some columns cannot be filtered — `receivablesInvoices.DueDate` is *returned* but **HTTP 400 "not queriable"** | probe §4.4 | fetch and filter client-side, disclose the scan |

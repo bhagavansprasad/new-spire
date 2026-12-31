@@ -148,27 +148,44 @@ Two consequences:
 1. **A compositional predicate language can be pushed server-side** — a `;`-joined
    conjunction works across different fields (verified 5×). spire's tool docstring
    says "single clause only" — that is true for `and`, not for `;`.
-2. **Two clauses on the same field do not conjunct**: `ApprovalStatus<>'Not
-   required';ApprovalStatus<>'Required'` returned 44,230 = the second clause
-   alone. So `x <> 'A'; x <> 'B'` needs a local filter (or a single `NOT IN`),
-   not `;`.
+2. **Two clauses on the same field do not conjunct — and this breaks every
+   two-sided date range.** Verified 2026-12-31: the returned count is the
+   **second** condition alone.
 
-### 4.2 The pod's value vocabulary — this is what a generated layer must record
+   | Filter sent | Oracle returned | Right answer | Second condition alone |
+   |---|---:|---:|---:|
+   | `DueDate>='2026-12-31';DueDate<'2027-01-07'` | 49,157 | 2 | 49,157 |
+   | `InvoiceDate>='2026-09-01';InvoiceDate<'2026-10-01'` | 49,078 | 38 | 49,078 |
+   | `PaymentDate>='2026-02-01';PaymentDate<='2026-02-28'` | 8,369 | 6 | 8,369 |
+   | `ApprovalStatus<>'Not required';ApprovalStatus<>'Required'` | 44,230 | 1,537 | 44,230 |
 
-Measured by counting each value (`q=Field='value'`, `totalResults`):
+   `BETWEEN` returns HTTP 400 and `IN (...)` returned 0 instead of 46. **The
+   rule that follows:** Oracle filters only *narrow the read* — send **at most
+   one condition per field**, using only tested operators, and the **engine
+   re-applies every condition to the rows it received**.
 
-| Field | Values (count) |
+### 4.2 The pod's value vocabulary — measured from the rows, not guessed
+
+**Corrected 2026-12-31: the first list here was incomplete.** Counting a few
+candidate strings is not a value set; the value set must be read from the rows.
+
+| Field | Values measured on the pod |
 |---|---|
-| `ApprovalStatus` | Not required 42,693 · Required 4,943 · Manually approved 122 · Rejected 6 |
+| `ApprovalStatus` | Not required 42,693 · Required 4,943 · **Workflow approved 1,356** · Manually approved 122 · **Initiated 40** · Rejected 6 — the reviewer counted **9** distinct values |
 | `PaidStatus` | Paid 38,834 · Unpaid 10,329 · Partially paid 10 |
-| `ValidationStatus` | Validated 47,927 · Canceled 650 · Needs revalidation 152 |
-| `AccountingStatus` | Accounted 48,144 · Unaccounted 992 |
+| `ValidationStatus` | Validated 47,927 · Canceled 650 · **Not validated 357** · Needs revalidation 152 — reviewer counted **8** |
+| `AccountingStatus` | Accounted 48,144 · Unaccounted 992 · **Partially accounted 9** — reviewer counted **4** |
 | `InvoiceStatus` | Completed 43,028 · Incomplete 17 |
 
 This is the layer spire's KG never had: **`pending` is one of these values; the
-other three of `ApprovalStatus` have no filter at all.** "Approved" is not a
-value on this pod — a word like *approved* must resolve to a **value set**
-(`Manually approved`, `Not required`…) or be refused, not guessed.
+other five of `ApprovalStatus` have no filter at all.**
+
+**And the earlier claim that "approved is not a value on this pod" was wrong**
+— it tested only the literal string `Approved` (0 rows). `Workflow approved`
+(1,356) and `Manually approved` (122) both exist. A word like *approved* must
+resolve to a **declared value set** or be refused, not guessed — and because the
+engine rejects a value that is not on its list, **a short list blocks valid
+questions**.
 
 ### 4.3 The generated catalogue is not yet the pod's schema
 
@@ -220,16 +237,40 @@ on `invoices`** — no child path, no href. **Verdict: expressible.**
 **`ReconciledFlag`**, which filters at Oracle:
 
 ```
-GET /payablesPayments?q=ReconciledFlag=false&totalResults=true  →  1,849   (= SQL truth)
+GET /payablesPayments?q=ReconciledFlag=false&totalResults=true  →  1,849
+        (includes 70 voided; excluding Voided = 1,779 = the SQL truth)
 GET /payablesPayments?q=ReconciledFlag=true&totalResults=true   →  6,638
 ```
 
-Spire already fetches that field (`fin_reference.py:464`) and never declared it.
+Spire already fetches that field (`src/spire/mcp_server/tools/fin_reference.py:464`)
+and never declared it.
 
-**Net after both corrections: 24 of 24 are reachable** — 11 expressible directly
-+ 3 more after this correction, 5 metrics, 4 paths, 0 blocked. The only limit
-left in this set is **100.11 (payments ↔ bank statements)**: no join key was
-found on either side.
+**Net after both corrections: 24 of 24 are *expressible*** — 11 directly, 3 more
+after this correction, 5 metrics, 4 paths, 0 blocked. The only limit left in this
+set is **100.11 (payments ↔ bank statements)**: no join key on either side.
+
+### 4.6 What the probe does **not** show — it counted rows, not correct answers
+
+**Corrected 2026-12-31 (reviewer's correction C).** Running a query is not
+answering it. Against the supplied SQL, **10 of the 13 live queries select
+different rows**:
+
+| Prompts | Probe | SQL | Why |
+|---|---:|---:|---|
+| 99 #1, #12, #15, #18, #22 | 10,339 | 9,618 | includes **cancelled** invoices (`;CanceledFlag=false` → 9,689; schedules 9,618) |
+| 99 #8 | 5,396 | 4,629 | counts `Initiated` as approved |
+| 99 #9 | 6 | 25 | current status, not rejection **history** |
+| 99 #14 | 4,925 | 40 | `Required` instead of `Initiated` |
+| 99 #17 | 42,693 | 42,051 | includes cancelled, drops resubmitted |
+| 100 #14 | 1,849 | 1,779 | includes **voided** payments |
+| 100 #8 | 294 | 294 | **matches** |
+
+**The gap is not the query language — every one of these queries runs. The gap
+is the definition**: what counts as cancelled, voided, approved, submitted. So
+the probe's claim is narrowed to what it proves:
+
+> **24 of 24 are expressible.** Correctness is a separate, measured question and
+> lives in the meaning list (L5) — which is exactly why step 0a is first.
 
 ---
 
@@ -240,11 +281,13 @@ found on either side.
 | The schema is complete; the bottleneck is the query vocabulary | 14/24 express directly over existing columns; **0** needed a new column |
 | Family A (14) = a missing operator/metric layer | 9 of 14 express with `sum`/`count`/`group_by`/`rank` alone; 5 need a declared metric (bucket / ratio / duration / period-over-period) |
 | Family B (10) = a missing path + a name-resolution table | 6 of 10 express as two predicates on **existing** columns once composition (`;`) and the value vocabulary exist; 4 need a generated path |
-| Some things are not solvable | 1 of 24 was marked blocked (`invoiceDistributions`, opaque href) — **corrected in §4.5**: `LiabilityDistribution` is on the invoice row, so **24 of 24 are reachable** |
+| Some things are not solvable | 1 of 24 was marked blocked (`invoiceDistributions`, opaque href) — **corrected in §4.5**: `LiabilityDistribution` is on the invoice row, so **24 of 24 are expressible** |
+| The query is right when it runs | **no** — §4.6: SQL differs on **10 of 13** live queries; what is missing is the *definition*, not the language |
 
-**Net:** **23 of 24** refused prompts are reachable with
-`L1 schema + L2 values/vocabulary + L3 paths + L4 operators + L5 metrics`.
-**One** is a data-path limit.
+**Net:** **24 of 24** refused prompts are **expressible** with
+`L1 schema + L2 values/vocabulary + L3 paths + L4 operators + L5 metrics` —
+and **0 of those 13 live queries is proven correct** until the meanings are
+agreed. Running is not answering.
 
 ---
 
