@@ -805,6 +805,41 @@ cannot reduce it** (the criterion is a business definition, not a column). So:
 agreed with the reviewer is kept, and the escape hatch for big single reads is
 named — with a limit and an honest partial answer, never a total over a scan.
 
+### 8.12 The drift control — a meaning is not a phrase (added 2026-12-31)
+
+The invariant (§8.6) says **exactly one** hand-written text may grow: the
+meaning list. That is also the one hole the reviews left open. Read line by
+line against the prototype's `definitions.yaml` (**22 entries, 24 lines**), **3
+of the 22 are prompt rules in disguise**:
+
+| # | Meaning (verbatim) | Why it is a prompt rule, not a business meaning |
+|---:|---|---|
+| 21 | *"check, cheque or payment followed by a number: that number is PaymentNumber (or CheckId when it has 6 digits or more), whatever the payment method."* | maps a **wording pattern** to a column; it was written after a single miss ("check 8731") |
+| 12 | *"monthly trend … **When it is about processing invoices**, the date is CreationDate, not InvoiceDate."* | conditions on **what the question is about**, not on a business rule |
+| 8 | *"invoice totals, counts and averages leave out cancelled invoices **unless cancelled ones are asked for**."* | conditions on **what was asked**, not on a business rule |
+
+One more carries an unsigned number: **#13** *"unusually long: more than 30
+days"* — a threshold nobody has signed.
+
+**The vector:** the meaning list is the allowed surface, so a phrasebook could
+grow there instead of in the parser — and get an SME's signature because it is
+in the file that is signed. Left alone, 0a would re-create the rule book with a
+better filing cabinet. **The four rules that close it, applied in 0a before any
+line is signed:**
+
+| # | Rule | How it is checked |
+|---:|---|---|
+| 1 | **Split the file in two** — `definitions.yaml` = a formula or a value set over **named columns**; `wording.yaml` = synonyms and phrases | a line in `definitions.yaml` that names no column and no value is in the wrong file |
+| 2 | **Acceptance test per line** — a definition must name **a column and a value or an operator**. A line that refers to *how the question is phrased* or to *what was asked* is rejected — unless the sponsor signs it as a wording rule and it lives in `wording.yaml` | read the line; if it contains "when … is asked", "unless … asked for", or a followed-by pattern, it fails |
+| 3 | **A drift metric reported every step** — *meanings that depend on how the question is worded*: **3 of 22 today**; it may not increase | count the lines failing rule 2 |
+| 4 | **A number the user gave is a value, not a phrase** — "check 8731" is a declared **identifier form** (`PaymentNumber \| CheckId`, six digits or more), not a sentence pattern | the declaration carries the form; no text matching on the word "check" |
+
+**What it means for 0a and 0b.** 0a signs **19 business meanings** (22 less
+the 3 that move to `wording.yaml`) plus the wording rules **listed
+separately, with their own signature and their own regression test**. 0b
+reports the metric. The invariant is unchanged in words and tighter in fact:
+**the engine has no rule for any prompt; the meaning list has none either.**
+
 ---
 
 ## 9. Proposed design — five layers, two generated, two curated, one engine
@@ -1042,6 +1077,7 @@ corrected baseline (§5.1a).
 | The 58-prompt unseen draws (all fail in spire today) | ≥ 45 right, as the prototype measured |
 | Remaining refusals | each named: an out-of-scope layout, a missing join key, or a specific declaration to add |
 | **Meanings settled by the sponsor** | the **three contradictions in §8.8** decided and signed; if the decision differs from the SQL, **change the SQL and rescore** |
+| **Meanings that depend on how the question is worded** | **3 of 22 today — may not increase** (§8.12); wording rules live in `wording.yaml` with their own signature and test |
 | The 410-prompt regression set | no answer that was correct becomes wrong |
 | Stability contract (13 BIP × 3 cold parses; 9 of 72 prompts varied in the prototype) | **13/13 stable**; cached decisions counted **outside** correctness (§8.7) |
 | Adding a capability | **one declaration**, not seven edits |

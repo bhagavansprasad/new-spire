@@ -184,6 +184,24 @@ prompt counts as correct only if it matches **SQL truth**.
 
 **A cached decision never counts towards correctness.**
 
+### 5.1 The drift control — one hole found after the reviews (2026-12-31)
+
+The invariant allows **one** hand-written text to grow: the meaning list. Read
+against the prototype's `definitions.yaml` (22 entries), **3 of the 22 are
+prompt rules in disguise** — #21 *"check, cheque or payment followed by a
+number …"*, #12 *"monthly trend … when it is about processing invoices …"*, #8
+*"leave out cancelled invoices unless cancelled ones are asked for"* — and #13
+carries an unsigned threshold (*"more than 30 days"*). Neither document caught
+this, and neither did the review.
+
+**The four rules now in `FIX_PLAN_FRAMEWORK.md` §8.12:** split
+`definitions.yaml` (column + value/operator) from `wording.yaml` (phrases);
+reject any line that refers to *how the question is phrased* or *what was
+asked*; report **meanings with a wording condition — 3 of 22, may not increase**
+as a 0b metric; treat a number the user gave as a declared **identifier form**,
+not a sentence pattern. So 0a signs **19 business meanings** and the wording
+rules separately, each with its own signature and regression test.
+
 ---
 
 ## 6. Files — every path
@@ -198,6 +216,8 @@ prompt counts as correct only if it matches **SQL truth**.
 | `/home/bhagavan/aura/new-spire/docs/design/PROBE_HOLISTIC_QUERIES.md` | the probe of the 24 family-A/B refusals (+ §4.5 correction) |
 | `/home/bhagavan/aura/new-spire/docs/design/probe_holistic_results.json` | probe result, 24 rows |
 | `/home/bhagavan/aura/new-spire/scripts/probe_holistic_queries.py` | the probe (re-runnable) |
+| `/home/bhagavan/aura/new-spire/docs/design/DELIVERY_PLAN.md` | **how the plan is delivered** — the seven checkpoints, per-step entry/exit criteria, the frozen baseline, the impact ledger, expected vs actual |
+| `/home/bhagavan/aura/new-spire/docs/design/HANDOFF_2026-12-31.md` | handoff to the next window |
 | `/home/bhagavan/aura/new-spire/docs/design/REST_AI_APP_DESIGN.md` | the earlier REST-only design (background) |
 
 **The independent report (spire, read-only; all relative to
