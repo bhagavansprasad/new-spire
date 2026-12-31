@@ -1,11 +1,13 @@
 # Cross-review and adoption — two independent solutions, one design
 
-**Date:** 2026-12-31 · **Status:** adopted · **Scope:** the spire fix plan
+**Date:** 2026-12-31 · **Status:** adopted, **revision 4** (includes the reviewer's
+response to revision 3, §2a) · **Scope:** the spire fix plan
+
 **Read this first.** It is the one-page record of: what the independent report
-found, where my plan was wrong and how it is corrected, what I push back on, the
-holistic invariant, and the file list. The full argument is in
-`FIX_PLAN_FRAMEWORK.md` (§8.5, §17); the plain-language version is in
-`ANALOGY_AND_ROOT_CAUSE.md`.
+found, where my plan was wrong and how it is corrected, what the reviewer corrected
+in revision 3, what I push back on, the holistic invariant, the approved sequence,
+and the file list. The full argument is in `FIX_PLAN_FRAMEWORK.md` (§8.5, §8.7,
+§17); the plain-language version is in `ANALOGY_AND_ROOT_CAUSE.md`.
 
 ---
 
@@ -43,14 +45,39 @@ close, 10 not right**. Adding a record costs 5–15 lines in the record list —
 | 3 | studied the **refusals** | the worse failure is the **silent drop** — 99 #16/#21 "partially paid" widened to 9,689 (true 10); #24 PO-matched dropped; #32 foreign-currency dropped | scorecard marks all four **wrong**; `clause_coverage.py` flagged **none** | §5.1b, family F |
 | 4 | "the schema is complete" | half true — **spire declares 24 of Invoice's 100 fields** | I had measured 23 of 100 reachable — same facts, better framing ("declared vs documented") | §7.3 |
 | 5 | "liability by GL account is behind an opaque href" | **`LiabilityDistribution` is on the invoice row** | measured: `101.10.22100.000.000.000` on every sampled invoice (200 OK) | §8.2, probe §4.5 |
-| 6 | "reconciliation needs a bank link" | **`ReconciledFlag` filters at Oracle** | measured: `ReconciledFlag=false` → **1,849** = SQL; `true` → 6,638 | §8.2, probe §4.5 |
-| 7 | "`approval_status` is mis-owned (AbsenceEntry)" | Invoice declares **no** approval filter; `ApprovalStatus` is a field with 4 values | KG: owner `['AbsenceEntry']`; Invoice has 0 approval filters | §5.4 |
+| 6 | "reconciliation needs a bank link" | **`ReconciledFlag` filters at Oracle** | measured: `ReconciledFlag=false` → **1,849** (includes 70 voided; excluding them = **1,779** = SQL); `true` → 6,638 | §8.2, probe §4.5 |
+| 7 | "`approval_status` is mis-owned (AbsenceEntry)" | Invoice declares **no** approval filter; `ApprovalStatus` is a field (9 values) | KG: owner `['AbsenceEntry']`; Invoice has 0 approval filters | §5.4 |
 | 8 | "no aging bucket **operator**" | **aging tools exist** (`626d1c9`, G55–G57); 98 #11 is a **trigger-word** defect | `git show 626d1c9` — `aggregate_ap_invoice_aging.py` etc. | §5.4 |
 | 9 | cited **G24** for payments ↔ bank | G24 is payment-invoice → invoice and is **fixed** | read `G24_…md` | §8.2 |
 | 10 | "generate an entity spec" as new work | **49 entity specs already exist** (`specs/entities/*.yaml`), **none for Payables** | `ls specs/entities/` = 49 | §10, §12 |
 
 Also re-based: my "66–70 of 72" estimate did not add up (it assumed all 40
-answers were right) → **22 correct today, an estimated 60–66 correct**.
+answers were right) → **52–56 arithmetic; 60 is a target; measured so far 43**.
+
+---
+
+## 2a. After revision 3 — the reviewer's six corrections, all accepted
+
+Source: `docs/design/anthropic-report/09_REVIEW_OF_REVISION_3.md` (agrees with the
+direction and with starting on 0a; six corrections before approval). **All six
+accepted, each re-verified on dev37**:
+
+| # | Correction | What I verified | Where fixed |
+|---:|---|---|---|
+| **A** | **60–66 did not add up** — the table gives 22 + 26–30 + 4 = **52–56**; measured so far **43** | arithmetic re-done | §8.1 — **60 is a target** |
+| **B** | **"0 wrong / 0 silent drops" is not reachable** — the six checks catch a condition *stated and not applied*, not one *never stated* | correct | §12 DoD — measure **wrong answers given without a warning** |
+| **C** | **the probe counted rows, not correct answers** — 10 of 13 differ from SQL | `PaidStatus<>'Paid'` 10,339 → `+CanceledFlag=false` **9,689** (SQL 9,618); payments 1,849 → less `Voided` 70 = **1,779** (SQL 1,779) | §8.4a — "**expressible**, not correct" |
+| **D** | **value lists incomplete** — `ApprovalStatus` 9 (not 4), `ValidationStatus` 8, `AccountingStatus` 4; **"Workflow approved" 1,356 exists, so "approved" DOES have a value** | `Workflow approved` **1,356**, `Initiated` **40**, `Not validated` **357**, `Partially accounted` **9** | §8.4 item 2; probe §4.2 |
+| **E** | **step order unsafe** — retiring the 1.1 MB rule book before widening leaves 187 records uncovered | engine 16 records, spire 203 | §12 — retire **per record** |
+| **F** | `fin_reference.py` is in **`src/spire/mcp_server/tools/`**; the 11 dropped conditions **predate** the check | verified line 464 | §8.2, §9.7 |
+
+**My three push-backs — the reviewer's answers:**
+
+| Push-back | Answer | Outcome |
+|---|---|---|
+| **1. Filter at Oracle first** | **Accepted, one rule added**: `;` works across *different* fields (14/14 matched), but **fails on the SAME field** — which breaks **every two-sided date range**; `BETWEEN` 400, `IN (...)` 0 | **Accepted with the rule** — at most **one condition per field**; the engine **re-applies every condition** to the rows. Also spire has **one login** today (`personas.yaml` = `default_dev`), so Oracle filtering is not per-user security yet |
+| **2. Use the engine where spire is wrong** | **Criticism accepted, remedy not viable**: nothing at run time knows which side is right; if the engine always wins the score is 43, not 60 — and it gave 7–9 confident wrong answers per run | **Accepted** — shadow mode is **log-only**; a person or SQL settles each; turn on per record |
+| **3. Save accepted decisions** | **Accepted, with a boundary**: only as a **cache** — outside the engine, only engine-accepted queries, re-checked when the record list/meanings change, never hand-written, **not counted in correctness** | **Accepted** — prevents becoming the `prompt → query` table the plan forbids |
 
 ---
 
@@ -102,20 +129,27 @@ text, no rule for a prompt"*; adding Tax lines and collections data points
 during the work took **a few lines in the record list and no code**; correct
 answers went **22 → 43** on the same 72 prompts.
 
-**Sequenced plan after the merge** (replaces the order in `FIX_PLAN_FRAMEWORK.md`
-§12):
+**The reviewer's approved sequence** (replaces the earlier one):
 
-| Step | Action | Why first |
+| Step | Work | Pass when |
 |---|---|---|
-| 0a | **Agree the 22 meanings**, one owner, signed | cheap; exact match 4 → 10 of 18; needed under every option |
-| 0b | **Re-score the 72 with the verdict taxonomy** (baseline **22 correct**) + the 410-prompt set as the gate | an honest baseline before any build |
-| 1 | **Engine inside spire in shadow mode** — both answers computed, **disagreement routed to the engine where it is right** | fixes the 4 **wrong** answers, not only the refusals |
-| 2 | **Generate schema / values / paths** (L1–L3) and retire the 1.1 MB prose rule book | removes the maintenance engine (76 regexes, 19 repairs) |
-| 3 | **Widen record by record**; settle freshness + access rights before replacing any existing path | per record, not a rewrite; the 410 set is the gate |
+| **0a** | Agree the 22 meanings, one owner, signed | each line signed |
+| **0b** | Repeatable scoring of the 72 and the 410 | someone else gets the same result |
+| **1** | Engine for Payables **behind a flag**, **filtering at Oracle**, **applying every condition again** | **≥ 43 of 72 with no full local copy**; reading time measured |
+| **2** | **Shadow mode, log only** | every disagreement settled by SQL or a person |
+| **3** | Turn on per record; **retire that record's old rules** | no correct answer lost on that record |
+| **4** | Next record; **access rights settled before real users** | same tests |
 
-**Definition of done:** ≥ **60 correct** of 72 (today 22), **0 wrong answers**
-(today 4), 0 silent drops, the 410-set unchanged, stability 13/13, adding a
-capability = **one declaration**.
+**Step 1 is the real test** — the 43 was measured on a full local copy, and
+nobody has yet shown it with filtering at Oracle.
+
+**Definition of done:** **60 correct of 72 as a target** (arithmetic 52–56,
+today 22, measured 43); **wrong answers *given without a warning* measured and
+falling** (today 4 — not "0", which the six checks cannot promise); the 410-set
+unchanged; stability 13/13; adding a capability = **one declaration**; no full
+local copy; a prompt counts as correct only if it matches **SQL truth**.
+
+**A cached decision never counts towards correctness.**
 
 ---
 
@@ -143,6 +177,7 @@ capability = **one declaration**.
 | `docs/design/anthropic-report/03_SCORECARD_72.md` | how spire's 72 answers were scored (22 correct) |
 | `docs/design/anthropic-report/04_CAUSE_MAP_50.md` | what each failed prompt needs |
 | `docs/design/anthropic-report/01_REVIEW_OF_FIX_PLAN.md` | its review of this plan (the 8 corrections) |
+| `docs/design/anthropic-report/09_REVIEW_OF_REVISION_3.md` | **the review of revision 3** — corrections A–F, all accepted |
 | `docs/design/anthropic-report/02_PROPOSED_PLAN.md` | its proposal |
 | `docs/design/anthropic-report/05_MERGE_SHEET.md` | the merge structure (§17 completes it) |
 | `docs/design/anthropic-report/06_EVIDENCE_ALREADY_RECORDED.md` | fields that already hold values |
@@ -167,7 +202,7 @@ capability = **one declaration**.
 | `docs/fusion_applications/gaps/G5_…`, `G7_…`, `G50_…`–`G54_…`, `G55_…`–`G57_…`, `G24_…` | stability, repair layer, the five flips, aging tools, the fixed link |
 | `src/spire/nl_parser/parser.py` (5,571 lines), `nl_parser/context/**` (143 files), `planner/registries.py`, `mcp_server/server.py` (253 tools) | the code under discussion |
 | `src/spire/nl_parser/clause_coverage.py` | the existing silent-drop guard — flags 0 of the 4 wrong answers |
-| `src/spire/nl_parser/fin_reference.py:464` | fetches `ReconciledFlag`, never declared |
+| `src/spire/mcp_server/tools/fin_reference.py:464` | fetches `ReconciledFlag`, never declared (corrected path: it is in `mcp_server/tools/`, not `nl_parser/`) |
 | `specs/entities/*.yaml` (49) | the existing entity specs — **none for Payables** |
 | `docs/design/ARCHITECTURE.md` §A2–A5 | the KG-as-planner ruling and the assessment |
 
